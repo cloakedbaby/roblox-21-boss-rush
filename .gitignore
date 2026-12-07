@@ -1,0 +1,18 @@
+# Generated Rojo / Luau-LSP artifacts (high token noise)
+.luau-types/
+sourcemap.json
+
+# Local agent skill packs (excluded for Gemini context signal-to-noise)
+.agents/
+
+# Roblox Studio binaries & lock files
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxm
+*.rbxmx
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db

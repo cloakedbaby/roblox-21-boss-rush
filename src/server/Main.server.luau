@@ -1,0 +1,27 @@
+--!strict
+
+local WorldBootstrapService = require(script.Parent:WaitForChild("WorldBootstrapService"))
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local TreadmillService = require(script.Parent:WaitForChild("TreadmillService"))
+local BossController = require(script.Parent:WaitForChild("BossController"))
+local WeaponService = require(script.Parent:WaitForChild("WeaponService"))
+local ZoneGateService = require(script.Parent:WaitForChild("ZoneGateService"))
+local EggService = require(script.Parent:WaitForChild("EggService"))
+local RevealColumnService = require(script.Parent:WaitForChild("RevealColumnService"))
+local GunShopService = require(script.Parent:WaitForChild("GunShopService"))
+local BaseUpgradeService = require(script.Parent:WaitForChild("BaseUpgradeService"))
+local ZoneTeleporterService = require(script.Parent:WaitForChild("ZoneTeleporterService"))
+
+WorldBootstrapService.Init()
+DataManager.Init()
+TreadmillService.Init()
+BossController.Init()
+WeaponService.Init()
+ZoneGateService.Init()
+EggService.Init()
+RevealColumnService.Init()
+GunShopService.Init()
+BaseUpgradeService.Init()
+ZoneTeleporterService.Init()
+
+print("[Server] Core Services initialized.")
