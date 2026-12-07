@@ -139,3 +139,12 @@ Run after `.luau` changes (`rojo sourcemap` first whenever files are added/renam
 - **Lighting & Atmosphere**: Use `Lighting.LightingStyle` (`Soft`/`Realistic`, never superseded `Lighting.Technology`), `Atmosphere` (`Density` ~0.25–0.35, non-black shadow `Ambient`/`OutdoorAmbient` + `Color`/`Decay`), `BloomEffect` (`Threshold >= 0.9` so only neon glows), and subtle `ColorCorrectionEffect` / `SunRaysEffect`.
 - **Zone Contrast & Performance**: Use at most one wide non-shadow-casting `PointLight` (`Shadows = false`) per landmark/zone (e.g., warm campfire hearth vs. zone boss tint) and optional client `TweenService` atmosphere crossfades; keep server maps in `Part`/unit `MeshPart`s (runtime `EditableMesh` does not replicate) and preserve `WorldDecoratorClient` tag boundaries.
 - **Visual Verification**: Inspect live edits via `StudioMCP` `screen_capture` (or Section 6 stream) and `rbx-device-simulator-lua` across desktop/mobile before sign-off.
+
+## 9. Git Auto-Sync Policy (Private GitHub Repo)
+- **Scope & Trigger**: After completing any task that modifies tracked workspace files (`src/**`, `docs/**`, `AGENTS.md`, or root project configs), automatically stage, commit, and push to `origin/main` without asking for per-turn push confirmation.
+- **Verification Gate First**: If any `.luau` file changed, the Section 7 Verification Gate (`rojo sourcemap`, `stylua --check`, `selene`, `luau-lsp`) MUST pass before committing or pushing. Never push failing, half-edited, or unverified code.
+- **Branch & Safety Guards**:
+  - Auto-push ONLY when currently checked out on `main` (`git rev-parse --abbrev-ref HEAD` == `main`). On other branches, do not auto-push to `main`.
+  - Use one logical Conventional Commit (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`) per completed task.
+  - **Never** run `git add -f` on ignored paths (`.luau-types/`, `.agents/`, `sourcemap.json`, `*.rbxl*`), **never** commit secrets/tokens, and **never** run `git push --force`.
+  - Skip auto-sync and report to the user if a merge/rebase/cherry-pick is in progress or if unrelated dirty files exist outside the current task.

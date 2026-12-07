@@ -5,9 +5,6 @@ sourcemap.json
 # Local agent skill packs (excluded for Gemini context signal-to-noise)
 .agents/
 
-# Local auto-sync helper
-.auto-sync/
-
 # Roblox Studio binaries & lock files
 *.rbxl
 *.rbxlx
