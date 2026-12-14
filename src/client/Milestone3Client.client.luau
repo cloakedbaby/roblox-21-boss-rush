@@ -6,7 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Remotes = require(Shared:WaitForChild("Remotes") :: any)
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local StudModelFactory = require(Shared:WaitForChild("StudModelFactory"))
 
 local localPlayer = Players.LocalPlayer
 local playerGui = localPlayer:WaitForChild("PlayerGui") :: PlayerGui
@@ -14,7 +15,7 @@ local playerGui = localPlayer:WaitForChild("PlayerGui") :: PlayerGui
 local NOTICE_DURATION = 3.5
 local DEFAULT_NOTICE_COLOR = Color3.fromRGB(255, 215, 90)
 local EGG_NOTICE_COLOR = Color3.fromRGB(110, 235, 160)
-local REVEAL_NOTICE_COLOR = Color3.fromRGB(140, 210, 255)
+local REVEAL_NOTICE_COLOR = Color3.fromRGB(185, 110, 255)
 
 local isBoss21Revealed = localPlayer:GetAttribute("HasRevealPass") == true
 local noticeToken = 0
@@ -89,64 +90,203 @@ local function showNotice(message: string, color: Color3?)
 	end)
 end
 
--- Zone 21 client-only reveal
-local function isZone21Model(instance: Instance?): boolean
-	return instance ~= nil and instance:IsA("Model") and instance:GetAttribute("ZoneNumber") == 21
+-- Zone 21 client-only reveal (tag-based tracking)
+local trackedBosses: { [Model]: { RBXScriptConnection } } = {}
+local activeRevealTweens: { [Model]: { Tween } } = {}
+
+local function isZone21Boss(instance: Instance?): boolean
+	return instance ~= nil
+		and instance:IsA("Model")
+		and (instance:GetAttribute("ZoneNumber") == 21 or instance:GetAttribute("IsInvisible") == true)
 end
 
-local function applyRevealToPart(part: BasePart)
-	if not isBoss21Revealed then
+local function setRevealVisualEnabled(desc: Instance, enabled: boolean)
+	if desc:GetAttribute("RevealVisual") ~= true then
 		return
 	end
-	if part.Name == "HumanoidRootPart" then
-		return
+	if desc:IsA("SelectionBox") then
+		desc.Visible = enabled
+	elseif desc:IsA("ParticleEmitter") then
+		desc.Enabled = enabled
+		if not enabled then
+			desc:Clear()
+		end
+	elseif desc:IsA("PointLight") then
+		desc.Enabled = enabled
 	end
-	part.LocalTransparencyModifier = -1
 end
 
-local function applyRevealToModel(model: Model)
-	if not isBoss21Revealed or not isZone21Model(model) then
+local function applyRevealToInstance(desc: Instance, alive: boolean)
+	if desc:IsA("BasePart") and desc.Name ~= "HumanoidRootPart" then
+		local targetAttr = desc:GetAttribute("RevealTransparency")
+		local desired = if type(targetAttr) == "number" then targetAttr else 0
+		desc.Transparency = desired
+	elseif desc:GetAttribute("RevealVisual") == true then
+		setRevealVisualEnabled(desc, alive)
+	end
+end
+
+local function ensureHealthBar(model: Model)
+	if not isBoss21Revealed or not isZone21Boss(model) then
 		return
 	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	local bossNameAttr = model:GetAttribute("BossName")
+	local bossName = if type(bossNameAttr) == "string" then bossNameAttr else "The Invisible Beast"
+	local headTopAttr = model:GetAttribute("HeadTopOffset")
+	local headTopOffset: number? = if type(headTopAttr) == "number" then headTopAttr else nil
+	StudModelFactory.AttachBossHealthBar(model, 21, bossName, humanoid, headTopOffset)
+end
+
+local function destroyHealthBar(model: Model)
+	local head = model:FindFirstChild("Head")
+	if head then
+		local healthBar = head:FindFirstChild("BossHealthBar")
+		if healthBar then
+			healthBar:Destroy()
+		end
+	end
+end
+
+local function cancelBossTweens(model: Model)
+	local tweens = activeRevealTweens[model]
+	if tweens then
+		for _, tween in tweens do
+			tween:Cancel()
+		end
+		activeRevealTweens[model] = nil
+	end
+end
+
+local function hideBossReveal(model: Model)
+	cancelBossTweens(model)
+	destroyHealthBar(model)
 	for _, desc in model:GetDescendants() do
-		if desc:IsA("BasePart") then
-			applyRevealToPart(desc)
+		if desc:IsA("BasePart") and desc.Name ~= "HumanoidRootPart" then
+			desc.Transparency = 1
+		elseif desc:GetAttribute("RevealVisual") == true then
+			setRevealVisualEnabled(desc, false)
 		end
 	end
 end
 
-local function revealAllZone21Bosses()
-	if not isBoss21Revealed then
+local function revealBoss(model: Model, animate: boolean)
+	if not isBoss21Revealed or not isZone21Boss(model) then
 		return
 	end
-	for _, desc in workspace:GetDescendants() do
-		if desc:IsA("Model") and isZone21Model(desc) then
-			applyRevealToModel(desc)
+	cancelBossTweens(model)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local alive = humanoid == nil or humanoid.Health > 0
+	if not alive then
+		hideBossReveal(model)
+		return
+	end
+
+	if animate then
+		local tweens: { Tween } = {}
+		activeRevealTweens[model] = tweens
+		local tweenInfo = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		for _, desc in model:GetDescendants() do
+			if desc:IsA("BasePart") and desc.Name ~= "HumanoidRootPart" then
+				desc.Transparency = 1
+				local targetAttr = desc:GetAttribute("RevealTransparency")
+				local desired = if type(targetAttr) == "number" then targetAttr else 0
+				local tween = TweenService:Create(desc, tweenInfo, { Transparency = desired })
+				tween:Play()
+				table.insert(tweens, tween)
+			else
+				applyRevealToInstance(desc, true)
+			end
+		end
+	else
+		for _, desc in model:GetDescendants() do
+			applyRevealToInstance(desc, true)
 		end
 	end
+
+	ensureHealthBar(model)
 end
 
-workspace.DescendantAdded:Connect(function(descendant: Instance)
-	if not isBoss21Revealed then
+local function trackBoss(instance: Instance)
+	if not isZone21Boss(instance) then
 		return
 	end
-	if descendant:IsA("Model") then
-		if isZone21Model(descendant) then
-			applyRevealToModel(descendant)
-		else
-			descendant:GetAttributeChangedSignal("ZoneNumber"):Connect(function()
-				if isZone21Model(descendant) then
-					applyRevealToModel(descendant)
+	local model = instance :: Model
+	if trackedBosses[model] then
+		return
+	end
+
+	local conns: { RBXScriptConnection } = {}
+	trackedBosses[model] = conns
+	local hookedHumanoids: { [Humanoid]: boolean } = {}
+
+	local function onBossDied()
+		cancelBossTweens(model)
+		destroyHealthBar(model)
+		for _, desc in model:GetDescendants() do
+			setRevealVisualEnabled(desc, false)
+		end
+	end
+
+	local function hookHumanoid(hum: Humanoid)
+		if hookedHumanoids[hum] then
+			return
+		end
+		hookedHumanoids[hum] = true
+		table.insert(conns, hum.Died:Connect(onBossDied))
+		if hum.Health <= 0 then
+			onBossDied()
+		end
+	end
+
+	local existingHumanoid = model:FindFirstChildOfClass("Humanoid")
+	if existingHumanoid then
+		hookHumanoid(existingHumanoid)
+	end
+
+	table.insert(
+		conns,
+		model.DescendantAdded:Connect(function(desc: Instance)
+			if desc:IsA("Humanoid") then
+				hookHumanoid(desc)
+				if isBoss21Revealed then
+					ensureHealthBar(model)
 				end
-			end)
-		end
-	elseif descendant:IsA("BasePart") then
-		local modelAncestor = descendant:FindFirstAncestorOfClass("Model")
-		if isZone21Model(modelAncestor) then
-			applyRevealToPart(descendant)
-		end
+			elseif isBoss21Revealed then
+				local hum = model:FindFirstChildOfClass("Humanoid")
+				local alive = hum == nil or hum.Health > 0
+				applyRevealToInstance(desc, alive)
+				if desc.Name == "Head" and alive then
+					ensureHealthBar(model)
+				end
+			end
+		end)
+	)
+
+	if isBoss21Revealed then
+		revealBoss(model, false)
 	end
-end)
+end
+
+local function untrackBoss(instance: Instance)
+	if instance:IsA("Model") and trackedBosses[instance] then
+		for _, conn in trackedBosses[instance] do
+			conn:Disconnect()
+		end
+		trackedBosses[instance] = nil
+		cancelBossTweens(instance)
+		destroyHealthBar(instance)
+	end
+end
+
+CollectionService:GetInstanceAddedSignal("Boss"):Connect(trackBoss)
+CollectionService:GetInstanceRemovedSignal("Boss"):Connect(untrackBoss)
+for _, inst in CollectionService:GetTagged("Boss") do
+	trackBoss(inst)
+end
 
 -- ZoneGate local open/transparency sync
 local function getUnlockedZone(): number
@@ -196,10 +336,17 @@ end)
 
 -- Remote listeners
 Remotes.RevealBoss.OnClientEvent:Connect(function(revealed: boolean)
-	isBoss21Revealed = revealed == true
-	if isBoss21Revealed then
-		revealAllZone21Bosses()
+	local shouldReveal = revealed == true
+	isBoss21Revealed = shouldReveal
+	if shouldReveal then
+		for model in trackedBosses do
+			revealBoss(model, true)
+		end
 		showNotice("The Invisible Beast has been revealed!", REVEAL_NOTICE_COLOR)
+	else
+		for model in trackedBosses do
+			hideBossReveal(model)
+		end
 	end
 end)
 
@@ -212,14 +359,63 @@ Remotes.ZoneNotice.OnClientEvent:Connect(function(message: string, color: Color3
 	showNotice(message, color)
 end)
 
+Remotes.BossSlamVfx.OnClientEvent:Connect(
+	function(groundPos: Vector3, slamRadius: number, telegraphTime: number, startDiameter: number)
+		if
+			typeof(groundPos) ~= "Vector3"
+			or type(slamRadius) ~= "number"
+			or type(telegraphTime) ~= "number"
+			or type(startDiameter) ~= "number"
+		then
+			return
+		end
+
+		local ring = Instance.new("Part")
+		ring.Name = "BossSlamTelegraph"
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Anchored = true
+		ring.CanCollide = false
+		ring.CanQuery = false
+		ring.CanTouch = false
+		ring.CastShadow = false
+		ring.Material = Enum.Material.Neon
+		ring.Color = Color3.fromRGB(215, 70, 255)
+		ring.Transparency = 0.55
+		ring.Size = Vector3.new(0.25, startDiameter, startDiameter)
+		ring.CFrame = CFrame.new(groundPos) * CFrame.Angles(0, 0, math.rad(90))
+		ring.Parent = workspace
+
+		local tween =
+			TweenService:Create(ring, TweenInfo.new(telegraphTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = Vector3.new(0.25, slamRadius * 2, slamRadius * 2),
+				Transparency = 0.35,
+			})
+		tween:Play()
+
+		task.delay(telegraphTime, function()
+			if ring.Parent then
+				ring:Destroy()
+			end
+		end)
+	end
+)
+
 localPlayer:GetAttributeChangedSignal("HasRevealPass"):Connect(function()
-	if localPlayer:GetAttribute("HasRevealPass") == true then
+	local hasPass = localPlayer:GetAttribute("HasRevealPass") == true
+	if hasPass then
+		if isBoss21Revealed then
+			return
+		end
 		isBoss21Revealed = true
-		revealAllZone21Bosses()
+		for model in trackedBosses do
+			revealBoss(model, false)
+		end
+	else
+		isBoss21Revealed = false
+		for model in trackedBosses do
+			hideBossReveal(model)
+		end
 	end
 end)
 
-if isBoss21Revealed then
-	revealAllZone21Bosses()
-end
 updateAllGates()

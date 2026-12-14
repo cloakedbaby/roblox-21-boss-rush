@@ -19,6 +19,7 @@ export type ZoneData = {
 	RespawnTime: number?,
 	BodyColor: Color3?,
 	Scale: number?,
+	ModelPreset: string?,
 }
 
 local ZoneConfig: { [number]: ZoneData } = {
@@ -40,6 +41,7 @@ local ZoneConfig: { [number]: ZoneData } = {
 		RespawnTime = 8,
 		BodyColor = Color3.fromRGB(190, 75, 75),
 		Scale = 1.4,
+		ModelPreset = "Chicken",
 	},
 	[2] = {
 		Name = "Wildlife",
@@ -62,6 +64,7 @@ local ZoneConfig: { [number]: ZoneData } = {
 		IsInvisible = false,
 		BodyColor = Color3.fromRGB(210, 55, 35),
 		Scale = 1.6,
+		ModelPreset = "MagmaDemon",
 	},
 	[4] = {
 		Name = "Heavenly Heights",
@@ -84,6 +87,7 @@ local ZoneConfig: { [number]: ZoneData } = {
 		IsInvisible = false,
 		BodyColor = Color3.fromRGB(70, 65, 60),
 		Scale = 2.0,
+		ModelPreset = "KingKong",
 	},
 	[6] = {
 		Name = "Abyssal Depths",
@@ -106,6 +110,7 @@ local ZoneConfig: { [number]: ZoneData } = {
 		IsInvisible = false,
 		BodyColor = Color3.fromRGB(130, 205, 245),
 		Scale = 1.9,
+		ModelPreset = "IceBigfoot",
 	},
 	[8] = {
 		Name = "Sandstorm Canyon",
@@ -261,6 +266,7 @@ local ZoneConfig: { [number]: ZoneData } = {
 		RevealCostRobux = 123,
 		BodyColor = Color3.fromRGB(90, 60, 150),
 		Scale = 2.2,
+		ModelPreset = "UnseenBeast",
 	},
 }
 

@@ -18,7 +18,6 @@ local registeredColumns: { [Instance]: boolean } = {}
 local function grantRevealPass(player: Player)
 	DataManager.SetRevealPass(player, true)
 	Remotes.RevealBoss:FireClient(player, true)
-	Remotes.ZoneNotice:FireClient(player, "The Invisible Beast has been revealed!")
 end
 
 local function registerColumn(column: Instance)
@@ -35,10 +34,14 @@ local function registerColumn(column: Instance)
 		return
 	end
 
-	local prompt = promptTarget:FindFirstChildOfClass("ProximityPrompt")
-	if not prompt then
-		prompt = Instance.new("ProximityPrompt")
-		prompt.Parent = promptTarget
+	local existingPrompt = promptTarget:FindFirstChildOfClass("ProximityPrompt")
+	local prompt: ProximityPrompt
+	if existingPrompt then
+		prompt = existingPrompt
+	else
+		local created = Instance.new("ProximityPrompt")
+		created.Parent = promptTarget
+		prompt = created
 	end
 
 	prompt.ActionText = if REVEAL_PRODUCT_ID == 0
@@ -51,7 +54,6 @@ local function registerColumn(column: Instance)
 
 	prompt.Triggered:Connect(function(player: Player)
 		if DataManager.HasRevealPass(player) then
-			Remotes.RevealBoss:FireClient(player, true)
 			Remotes.ZoneNotice:FireClient(player, "Zone 21 Boss is already revealed!")
 			return
 		end
@@ -60,18 +62,6 @@ local function registerColumn(column: Instance)
 			grantRevealPass(player)
 		else
 			MarketplaceService:PromptProductPurchase(player, REVEAL_PRODUCT_ID)
-		end
-	end)
-end
-
-local function syncPlayerReveal(player: Player)
-	if DataManager.HasRevealPass(player) then
-		Remotes.RevealBoss:FireClient(player, true)
-	end
-
-	player:GetAttributeChangedSignal("HasRevealPass"):Connect(function()
-		if player:GetAttribute("HasRevealPass") == true then
-			Remotes.RevealBoss:FireClient(player, true)
 		end
 	end)
 end
@@ -97,11 +87,6 @@ function RevealColumnService.Init()
 			grantRevealPass(player)
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end
-	end
-
-	Players.PlayerAdded:Connect(syncPlayerReveal)
-	for _, player in ipairs(Players:GetPlayers()) do
-		syncPlayerReveal(player)
 	end
 end
 

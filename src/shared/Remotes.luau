@@ -18,6 +18,7 @@ export type RemotesTable = {
 	ZoneNotice: RemoteEvent,
 	RequestBaseUpgrade: RemoteEvent,
 	TeleportToZone: RemoteEvent,
+	BossSlamVfx: RemoteEvent,
 }
 
 local REMOTE_NAMES = {
@@ -35,6 +36,7 @@ local REMOTE_NAMES = {
 	"ZoneNotice",
 	"RequestBaseUpgrade",
 	"TeleportToZone",
+	"BossSlamVfx",
 }
 
 local function getOrCreateRemotesFolder(): Folder
@@ -90,6 +92,7 @@ local Remotes: RemotesTable = {
 	ZoneNotice = remotesMap.ZoneNotice,
 	RequestBaseUpgrade = remotesMap.RequestBaseUpgrade,
 	TeleportToZone = remotesMap.TeleportToZone,
+	BossSlamVfx = remotesMap.BossSlamVfx,
 }
 
 return Remotes

@@ -48,7 +48,7 @@ Defined in `default.project.json`:
 |---|---|---|---|
 | `"Treadmill"` | `BasePart` | `Tier: number` (1, 2, 3...) | `TreadmillService`, `WorldDecoratorClient` |
 | `"BossSpawn"` | `BasePart` | `ZoneNumber: number` or `Zone: number` (1..21, default `1`) | `BossController`, `ZoneTeleporterService` |
-| `"Boss"` | `Model` *(runtime)* | `Zone: number`, `ZoneNumber: number`, `IsInvisible: boolean` | `BossController`, `WeaponService`, `Milestone3Client` |
+| `"Boss"` | `Model` *(runtime)* | `Zone: number`, `ZoneNumber: number`, `IsInvisible: boolean`, `BossName: string`, `HeadTopOffset: number` | `BossController`, `WeaponService`, `Milestone3Client` |
 | `"ZoneGate"` | `BasePart` | `ZoneNumber: number` or `Zone: number` | `ZoneGateService`, `ZoneTeleporterService`, `WorldDecoratorClient` |
 | `"EggStation"` | `BasePart` / `Model` | `EggId: string` (`"StarterEgg"`, `"LavaEgg"`, `"FrostEgg"`, `"CosmicEgg"`; default `"StarterEgg"`) | `EggService`, `WorldDecoratorClient` |
 | `"RevealColumn"` | `BasePart` / `Model` | — | `RevealColumnService`, `WorldDecoratorClient` |
@@ -66,6 +66,7 @@ Defined in `default.project.json`:
 - `HatchEgg` (`Client -> Server`): `(eggId: string?)`
 - `EggHatched` (`Server -> Client`): `(petName: string, rarity: string, damageMultiplier: number)`
 - `RevealBoss` (`Server -> Client`): `(revealed: boolean)`
+- `BossSlamVfx` (`Server -> Client`): `(groundPos: Vector3, slamRadius: number, telegraphTime: number, startDiameter: number)` *(Zone 21 revealed players only)*
 - `ZoneNotice` (`Server -> Client`): `(message: string)`
 - `BuyOrEquipGun` (`Client -> Server`): `(gunId: string)`
 - `GunInventorySync` (`Server -> Client`): `(ownedGuns: { string }, equippedGunId: string)`
