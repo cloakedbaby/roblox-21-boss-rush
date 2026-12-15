@@ -1,45 +1,23 @@
 --!strict
 
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ZoneConfig = require(Shared:WaitForChild("Config"):WaitForChild("ZoneConfig"))
-local TreadmillConfig = require(Shared:WaitForChild("Config"):WaitForChild("TreadmillConfig"))
+local BaseUpgradeConfig = require(Shared:WaitForChild("Config"):WaitForChild("BaseUpgradeConfig"))
 
 local MAX_ZONES = 21
-local STARTER_HALF_X = 60
-local STARTER_HALF_Z = 55
+local SAFE_LINE_Z = -65
 local ZONE_WIDTH = 80
 local ZONE_LENGTH = 80
-local WALL_HEIGHT = 16
-local WALL_THICKNESS = 2
+local PLOT_COUNT = 7
+local PLOT_SIZE = 44
+local GROUND_TOP_Y = 1.0
 
 local WorldBootstrapService = {}
 local hasBootstrapped = false
-
-local function createPart(
-	name: string,
-	size: Vector3,
-	position: Vector3,
-	color: Color3,
-	material: Enum.Material,
-	parent: Instance,
-	canCollide: boolean?
-): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Size = size
-	part.Position = position
-	part.Color = color
-	part.Material = material
-	part.Anchored = true
-	part.CanCollide = if canCollide == nil then true else canCollide
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.Parent = parent
-	return part
-end
 
 local function getOrCreateFolder(parent: Instance, name: string): Folder
 	local existing = parent:FindFirstChild(name)
@@ -52,320 +30,514 @@ local function getOrCreateFolder(parent: Instance, name: string): Folder
 	return folder
 end
 
-local function detectExistingFloorTopY(generatedWorld: Folder): (boolean, number)
-	local existingFloor = workspace:FindFirstChild("StarterBaseFloor", true) or workspace:FindFirstChild("Baseplate")
-	if existingFloor and existingFloor:IsA("BasePart") then
-		return true, existingFloor.Position.Y + (existingFloor.Size.Y * 0.5)
-	end
-
-	local rayParams = RaycastParams.new()
-	rayParams.FilterType = Enum.RaycastFilterType.Exclude
-	rayParams.FilterDescendantsInstances = { generatedWorld }
-	local hit = workspace:Raycast(Vector3.new(0, 50, 0), Vector3.new(0, -100, 0), rayParams)
-	if hit and hit.Instance:IsA("BasePart") and hit.Instance.CanCollide then
-		return true, hit.Position.Y
-	end
-
-	return false, 1.0
+local function createPart(
+	name: string,
+	size: Vector3,
+	cf: CFrame,
+	color: Color3,
+	material: Enum.Material,
+	parent: Instance,
+	canCollide: boolean?,
+	studsTop: boolean?
+): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.CFrame = cf
+	part.Color = color
+	part.Material = material
+	part.Anchored = true
+	part.CanCollide = if canCollide == nil then true else canCollide
+	part.TopSurface = if studsTop then Enum.SurfaceType.Studs else Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+	return part
 end
 
-local function buildStarterBase(generatedWorld: Folder): (boolean, number)
-	local starterBase = getOrCreateFolder(generatedWorld, "StarterBase")
-	local hasExistingFloor, groundTopY = detectExistingFloorTopY(generatedWorld)
-	local createdStarterFloor = not hasExistingFloor
+local function createSignBoard(
+	name: string,
+	cf: CFrame,
+	size: Vector3,
+	boardColor: Color3,
+	text: string,
+	textColor: Color3,
+	parent: Instance
+): Part
+	local sign = createPart(name, size, cf, boardColor, Enum.Material.WoodPlanks, parent, true, true)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "SignGui"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 30
+	gui.Parent = sign
 
-	if createdStarterFloor then
-		createPart(
-			"StarterBaseFloor",
-			Vector3.new(STARTER_HALF_X * 2, 2, STARTER_HALF_Z * 2),
-			Vector3.new(0, 0, 0),
-			Color3.fromRGB(46, 52, 64),
-			Enum.Material.SmoothPlastic,
-			starterBase
-		)
-		groundTopY = 1.0
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = textColor
+	label.TextStrokeTransparency = 0.25
+	label.TextStrokeColor3 = Color3.fromRGB(20, 20, 25)
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.Parent = gui
 
-		local wallColor = Color3.fromRGB(34, 38, 48)
-		createPart(
-			"StarterWall_Left",
-			Vector3.new(WALL_THICKNESS, WALL_HEIGHT, STARTER_HALF_Z * 2),
-			Vector3.new(-(STARTER_HALF_X + 1), groundTopY + (WALL_HEIGHT * 0.5), 0),
-			wallColor,
-			Enum.Material.Slate,
-			starterBase
-		)
-		createPart(
-			"StarterWall_Right",
-			Vector3.new(WALL_THICKNESS, WALL_HEIGHT, STARTER_HALF_Z * 2),
-			Vector3.new(STARTER_HALF_X + 1, groundTopY + (WALL_HEIGHT * 0.5), 0),
-			wallColor,
-			Enum.Material.Slate,
-			starterBase
-		)
-		createPart(
-			"StarterWall_Back",
-			Vector3.new((STARTER_HALF_X * 2) + 4, WALL_HEIGHT, WALL_THICKNESS),
-			Vector3.new(0, groundTopY + (WALL_HEIGHT * 0.5), STARTER_HALF_Z + 1),
-			wallColor,
-			Enum.Material.Slate,
-			starterBase
-		)
-		-- Front wing walls flanking the 80-stud Zone 1 opening
-		createPart(
-			"StarterWall_FrontLeft",
-			Vector3.new(20, WALL_HEIGHT, WALL_THICKNESS),
-			Vector3.new(-50, groundTopY + (WALL_HEIGHT * 0.5), -(STARTER_HALF_Z + 1)),
-			wallColor,
-			Enum.Material.Slate,
-			starterBase
-		)
-		createPart(
-			"StarterWall_FrontRight",
-			Vector3.new(20, WALL_HEIGHT, WALL_THICKNESS),
-			Vector3.new(50, groundTopY + (WALL_HEIGHT * 0.5), -(STARTER_HALF_Z + 1)),
-			wallColor,
-			Enum.Material.Slate,
-			starterBase
-		)
+	return sign
+end
+
+local function setupDaylightLighting()
+	Lighting.LightingStyle = Enum.LightingStyle.Soft
+	Lighting.ClockTime = 13.5
+	Lighting.Brightness = 2.4
+	Lighting.Ambient = Color3.fromRGB(95, 105, 120)
+	Lighting.OutdoorAmbient = Color3.fromRGB(125, 140, 160)
+	Lighting.GlobalShadows = true
+
+	for _, child in ipairs(Lighting:GetChildren()) do
+		if
+			child:IsA("Atmosphere")
+			or child:IsA("BloomEffect")
+			or child:IsA("ColorCorrectionEffect")
+			or child:IsA("Sky")
+		then
+			child:Destroy()
+		end
 	end
 
-	if workspace:FindFirstChildWhichIsA("SpawnLocation", true) == nil then
-		local spawnLoc = Instance.new("SpawnLocation")
-		spawnLoc.Name = "StarterSpawnLocation"
-		spawnLoc.Size = Vector3.new(12, 1, 12)
-		spawnLoc.Position = Vector3.new(0, groundTopY + 0.5, 22)
-		spawnLoc.Color = Color3.fromRGB(64, 74, 92)
-		spawnLoc.Material = Enum.Material.SmoothPlastic
-		spawnLoc.Anchored = true
-		spawnLoc.CanCollide = true
-		spawnLoc.Neutral = true
-		spawnLoc.Duration = 0
-		spawnLoc.Parent = starterBase
+	local sky = Instance.new("Sky")
+	sky.Name = "DaytimeSky"
+	sky.SunAngularSize = 18
+	sky.Parent = Lighting
+
+	local atmosphere = Instance.new("Atmosphere")
+	atmosphere.Name = "DayAtmosphere"
+	atmosphere.Density = 0.22
+	atmosphere.Offset = 0.1
+	atmosphere.Color = Color3.fromRGB(185, 220, 255)
+	atmosphere.Decay = Color3.fromRGB(120, 175, 235)
+	atmosphere.Glare = 0.15
+	atmosphere.Haze = 1.2
+	atmosphere.Parent = Lighting
+
+	local bloom = Instance.new("BloomEffect")
+	bloom.Name = "DayBloom"
+	bloom.Threshold = 0.95
+	bloom.Intensity = 0.45
+	bloom.Size = 20
+	bloom.Parent = Lighting
+
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "DayColorCorrection"
+	cc.Saturation = 0.12
+	cc.Contrast = 0.05
+	cc.Parent = Lighting
+end
+
+local function buildStudGrassTerrain(generatedWorld: Folder)
+	local baseplate = workspace:FindFirstChild("Baseplate")
+	if baseplate and baseplate:IsA("BasePart") then
+		baseplate:Destroy()
 	end
 
-	if #CollectionService:GetTagged(TreadmillConfig.TagName) == 0 then
-		local treadmillX = { -40, -28, -16 }
-		for tier = 1, 3 do
-			local pad = createPart(
-				string.format("Treadmill_Tier%d", tier),
-				Vector3.new(8, 0.5, 14),
-				Vector3.new(treadmillX[tier], groundTopY + 0.25, -4),
-				Color3.fromRGB(40, 44, 54),
-				Enum.Material.Slate,
-				starterBase
+	local terrainFolder = getOrCreateFolder(generatedWorld, "GrassWorld")
+	local grassA = Color3.fromRGB(95, 190, 78)
+	local grassB = Color3.fromRGB(84, 176, 68)
+
+	-- Courtyard ground (-180..180 X, -65..110 Z)
+	createPart(
+		"CourtyardGrass",
+		Vector3.new(360, 2, 180),
+		CFrame.new(0, GROUND_TOP_Y - 1, 25),
+		grassA,
+		Enum.Material.Grass,
+		terrainFolder,
+		true,
+		true
+	)
+
+	-- Track flanking grass in <= 900-stud chunks along -Z
+	local trackTotalLen = MAX_ZONES * ZONE_LENGTH + 120
+	local chunkLen = 840
+	local zCursor = SAFE_LINE_Z
+	local chunkIdx = 0
+	while zCursor > SAFE_LINE_Z - trackTotalLen do
+		chunkIdx += 1
+		local len = math.min(chunkLen, (zCursor - (SAFE_LINE_Z - trackTotalLen)))
+		if len <= 0 then
+			break
+		end
+		local centerZ = zCursor - (len * 0.5)
+		local color = if chunkIdx % 2 == 0 then grassA else grassB
+
+		createPart(
+			string.format("TrackGrass_Left_%d", chunkIdx),
+			Vector3.new(140, 2, len),
+			CFrame.new(-(ZONE_WIDTH * 0.5 + 70), GROUND_TOP_Y - 1, centerZ),
+			color,
+			Enum.Material.Grass,
+			terrainFolder,
+			true,
+			true
+		)
+		createPart(
+			string.format("TrackGrass_Right_%d", chunkIdx),
+			Vector3.new(140, 2, len),
+			CFrame.new(ZONE_WIDTH * 0.5 + 70, GROUND_TOP_Y - 1, centerZ),
+			color,
+			Enum.Material.Grass,
+			terrainFolder,
+			true,
+			true
+		)
+		zCursor -= len
+	end
+
+	-- Subtle checkerboard lawn tiles in courtyard center
+	local lawnFolder = getOrCreateFolder(terrainFolder, "CourtyardTiles")
+	for gx = -2, 2 do
+		for gz = -2, 1 do
+			local isAlt = (gx + gz) % 2 == 0
+			createPart(
+				string.format("LawnTile_%d_%d", gx, gz),
+				Vector3.new(18, 0.15, 18),
+				CFrame.new(gx * 18, GROUND_TOP_Y + 0.02, gz * 18 - 10),
+				if isAlt then Color3.fromRGB(108, 205, 88) else Color3.fromRGB(92, 185, 75),
+				Enum.Material.Plastic,
+				lawnFolder,
+				false,
+				true
 			)
-			pad:SetAttribute("Tier", tier)
-			CollectionService:AddTag(pad, TreadmillConfig.TagName)
 		end
 	end
+end
 
-	if #CollectionService:GetTagged("EggStation") == 0 then
-		local eggEntries = {
-			{ id = "StarterEgg", z = 24 },
-			{ id = "LavaEgg", z = 8 },
-			{ id = "FrostEgg", z = -8 },
-			{ id = "CosmicEgg", z = -24 },
-		}
-		for _, entry in ipairs(eggEntries) do
-			local station = createPart(
-				"EggStation_" .. entry.id,
-				Vector3.new(6, 0.8, 6),
-				Vector3.new(32, groundTopY + 0.4, entry.z),
-				Color3.fromRGB(52, 58, 72),
-				Enum.Material.SmoothPlastic,
-				starterBase
-			)
-			station:SetAttribute("EggId", entry.id)
-			CollectionService:AddTag(station, "EggStation")
-		end
-	end
+local function buildPlot(basesFolder: Folder, plotIndex: number, plotCFrame: CFrame)
+	local plotFolder = getOrCreateFolder(basesFolder, string.format("Plot_%d", plotIndex))
+	local baseTier1 = BaseUpgradeConfig.GetLevel(1)
+	local half = PLOT_SIZE * 0.5
 
-	if #CollectionService:GetTagged("GunShop") == 0 then
-		local gunShopBooth = createPart(
-			"GunShopBooth",
-			Vector3.new(10, 0.8, 8),
-			Vector3.new(-28, groundTopY + 0.4, 22),
-			Color3.fromRGB(40, 46, 58),
-			Enum.Material.Metal,
-			starterBase
+	-- Plot floor
+	createPart(
+		"PlotFloor",
+		Vector3.new(PLOT_SIZE, 0.4, PLOT_SIZE),
+		plotCFrame * CFrame.new(0, 0.2, 0),
+		Color3.fromRGB(222, 206, 170),
+		Enum.Material.SmoothPlastic,
+		plotFolder,
+		true,
+		true
+	)
+
+	-- Personal SpawnLocation (Neutral = false)
+	local spawnLoc = Instance.new("SpawnLocation")
+	spawnLoc.Name = "PlotSpawn"
+	spawnLoc.Neutral = false
+	spawnLoc.AllowTeamChangeOnTouch = false
+	spawnLoc.Duration = 0
+	spawnLoc.Anchored = true
+	spawnLoc.CanCollide = false
+	spawnLoc.Transparency = 0.35
+	spawnLoc.Size = Vector3.new(6, 0.3, 6)
+	spawnLoc.Color = Color3.fromRGB(95, 205, 255)
+	spawnLoc.Material = Enum.Material.Neon
+	spawnLoc.CFrame = plotCFrame * CFrame.new(0, 0.55, 8)
+	spawnLoc:SetAttribute("PlotIndex", plotIndex)
+	spawnLoc.Parent = plotFolder
+
+	-- Wooden fence enclosure (tagged "BaseFence")
+	local fenceColor = baseTier1.FenceColor
+	local fenceSpecs = {
+		{ name = "FenceBack", size = Vector3.new(PLOT_SIZE, 3.2, 1.2), offset = Vector3.new(0, 1.8, half - 0.6) },
+		{ name = "FenceLeft", size = Vector3.new(1.2, 3.2, PLOT_SIZE), offset = Vector3.new(-half + 0.6, 1.8, 0) },
+		{ name = "FenceRight", size = Vector3.new(1.2, 3.2, PLOT_SIZE), offset = Vector3.new(half - 0.6, 1.8, 0) },
+		{ name = "FenceFrontL", size = Vector3.new(14, 3.2, 1.2), offset = Vector3.new(-15, 1.8, -half + 0.6) },
+		{ name = "FenceFrontR", size = Vector3.new(14, 3.2, 1.2), offset = Vector3.new(15, 1.8, -half + 0.6) },
+	}
+	for _, spec in ipairs(fenceSpecs) do
+		local fence = createPart(
+			spec.name,
+			spec.size,
+			plotCFrame * CFrame.new(spec.offset),
+			fenceColor,
+			Enum.Material.WoodPlanks,
+			plotFolder,
+			true,
+			true
 		)
-		CollectionService:AddTag(gunShopBooth, "GunShop")
+		fence:SetAttribute("PlotIndex", plotIndex)
+		CollectionService:AddTag(fence, "BaseFence")
 	end
 
-	if #CollectionService:GetTagged("BaseUpgradePad") == 0 then
-		local upgradePad = createPart(
-			"BaseUpgradePad",
-			Vector3.new(8, 0.8, 8),
-			Vector3.new(14, groundTopY + 0.4, 22),
-			Color3.fromRGB(40, 62, 74),
+	-- Owner Sign above front opening
+	local ownerSign = createSignBoard(
+		"PlotOwnerSign",
+		plotCFrame * CFrame.new(0, 5.2, -half + 0.6),
+		Vector3.new(14, 2.8, 0.6),
+		Color3.fromRGB(70, 52, 36),
+		string.format("Plot %d (Open)", plotIndex),
+		Color3.fromRGB(255, 240, 180),
+		plotFolder
+	)
+	ownerSign:SetAttribute("PlotIndex", plotIndex)
+
+	-- Personal Treadmill + stopper rail + Upgrade Sign
+	local treadmill = createPart(
+		"Treadmill",
+		Vector3.new(7, 0.7, 13),
+		plotCFrame * CFrame.new(-14, 0.75, 4),
+		Color3.fromRGB(58, 64, 78),
+		Enum.Material.Metal,
+		plotFolder,
+		true,
+		false
+	)
+	treadmill:SetAttribute("PlotIndex", plotIndex)
+	CollectionService:AddTag(treadmill, "Treadmill")
+
+	createPart(
+		"TreadmillStopper",
+		Vector3.new(7.4, 2.2, 0.7),
+		plotCFrame * CFrame.new(-14, 1.5, -2.5),
+		Color3.fromRGB(245, 145, 45),
+		Enum.Material.SmoothPlastic,
+		plotFolder,
+		true,
+		true
+	)
+
+	local treadmillSign = createSignBoard(
+		"TreadmillUpgradeSign",
+		plotCFrame * CFrame.new(-14, 4.2, -3.5),
+		Vector3.new(6.5, 3, 0.6),
+		Color3.fromRGB(45, 95, 165),
+		"TREADMILL\nLv.1",
+		Color3.fromRGB(255, 255, 255),
+		plotFolder
+	)
+	treadmillSign:SetAttribute("PlotIndex", plotIndex)
+	CollectionService:AddTag(treadmillSign, "TreadmillUpgradeSign")
+
+	-- Base Upgrade Pad
+	local upgradePad = createPart(
+		"BaseUpgradePad",
+		Vector3.new(6, 0.5, 6),
+		plotCFrame * CFrame.new(14, 0.65, -8),
+		Color3.fromRGB(235, 185, 55),
+		Enum.Material.Neon,
+		plotFolder,
+		false,
+		false
+	)
+	upgradePad:SetAttribute("PlotIndex", plotIndex)
+	CollectionService:AddTag(upgradePad, "BaseUpgradePad")
+
+	-- Cash Collect Pad
+	local cashPad = createPart(
+		"CashCollectPad",
+		Vector3.new(6, 0.5, 6),
+		plotCFrame * CFrame.new(-14, 0.65, -12),
+		Color3.fromRGB(70, 225, 110),
+		Enum.Material.Neon,
+		plotFolder,
+		false,
+		false
+	)
+	cashPad:SetAttribute("PlotIndex", plotIndex)
+	CollectionService:AddTag(cashPad, "CashCollectPad")
+
+	-- 6 Egg Incubator Pads
+	for slot = 1, 6 do
+		local col = (slot - 1) % 3
+		local row = math.floor((slot - 1) / 3)
+		local incPad = createPart(
+			string.format("EggIncubatorPad_%d", slot),
+			Vector3.new(3.6, 0.5, 3.6),
+			plotCFrame * CFrame.new((col - 1) * 4.5, 0.65, -14 + (row * 4.5)),
+			Color3.fromRGB(165, 115, 255),
 			Enum.Material.SmoothPlastic,
-			starterBase
+			plotFolder,
+			false,
+			true
 		)
-		CollectionService:AddTag(upgradePad, "BaseUpgradePad")
+		incPad:SetAttribute("PlotIndex", plotIndex)
+		incPad:SetAttribute("EggSlot", slot)
+		CollectionService:AddTag(incPad, "EggIncubatorPad")
 	end
 
-	return createdStarterFloor, groundTopY
+	-- 30 Animal Pedestal Anchors (6x5 grid in back-right of plot)
+	for slot = 1, 30 do
+		local col = (slot - 1) % 6
+		local row = math.floor((slot - 1) / 6)
+		local ped = createPart(
+			string.format("AnimalPedestal_%d", slot),
+			Vector3.new(2.8, 0.35, 2.8),
+			plotCFrame * CFrame.new(-3 + (col * 3.8), 0.58, 0 + (row * 3.8)),
+			Color3.fromRGB(195, 185, 165),
+			Enum.Material.SmoothPlastic,
+			plotFolder,
+			false,
+			true
+		)
+		ped:SetAttribute("PlotIndex", plotIndex)
+		ped:SetAttribute("PedestalSlot", slot)
+		CollectionService:AddTag(ped, "AnimalPedestal")
+	end
 end
 
-local function getZoneFromInstance(inst: Instance, defaultZone: number?): number?
-	local z = inst:GetAttribute("ZoneNumber")
-	if type(z) ~= "number" then
-		z = inst:GetAttribute("Zone")
+local function buildCourtyardAndPlots(generatedWorld: Folder)
+	local basesFolder = getOrCreateFolder(generatedWorld, "PlayerBases")
+
+	-- U-courtyard facing Zone 1 (-Z)
+	local plotSpecs: { { cf: CFrame } } = {
+		{ cf = CFrame.new(-110, GROUND_TOP_Y, -20) * CFrame.Angles(0, -math.pi * 0.5, 0) }, -- Plot 1 (Left front)
+		{ cf = CFrame.new(-110, GROUND_TOP_Y, 30) * CFrame.Angles(0, -math.pi * 0.5, 0) }, -- Plot 2 (Left back)
+		{ cf = CFrame.new(-52, GROUND_TOP_Y, 62) }, -- Plot 3 (Back left)
+		{ cf = CFrame.new(0, GROUND_TOP_Y, 62) }, -- Plot 4 (Back center)
+		{ cf = CFrame.new(52, GROUND_TOP_Y, 62) }, -- Plot 5 (Back right)
+		{ cf = CFrame.new(110, GROUND_TOP_Y, 30) * CFrame.Angles(0, math.pi * 0.5, 0) }, -- Plot 6 (Right back)
+		{ cf = CFrame.new(110, GROUND_TOP_Y, -20) * CFrame.Angles(0, math.pi * 0.5, 0) }, -- Plot 7 (Right front)
+	}
+
+	for i = 1, PLOT_COUNT do
+		buildPlot(basesFolder, i, plotSpecs[i].cf)
 	end
-	if type(z) == "number" then
-		return z
-	end
-	return defaultZone
+
+	-- Central GunShop booth
+	local hubFolder = getOrCreateFolder(generatedWorld, "CourtyardHub")
+	local gunShopBase = createPart(
+		"GunShop",
+		Vector3.new(10, 4, 8),
+		CFrame.new(26, GROUND_TOP_Y + 2, -26),
+		Color3.fromRGB(65, 95, 155),
+		Enum.Material.SmoothPlastic,
+		hubFolder,
+		true,
+		true
+	)
+	CollectionService:AddTag(gunShopBase, "GunShop")
+
+	createSignBoard(
+		"GunShopSign",
+		CFrame.new(26, GROUND_TOP_Y + 6.5, -26),
+		Vector3.new(10, 3, 0.8),
+		Color3.fromRGB(35, 45, 70),
+		"GUN SHOP",
+		Color3.fromRGB(255, 220, 90),
+		hubFolder
+	)
+
+	-- Safe Line Archway at SAFE_LINE_Z = -65
+	local archColor = Color3.fromRGB(245, 195, 65)
+	createPart(
+		"SafeLinePillar_Left",
+		Vector3.new(4, 16, 4),
+		CFrame.new(-(ZONE_WIDTH * 0.5), GROUND_TOP_Y + 8, SAFE_LINE_Z),
+		archColor,
+		Enum.Material.SmoothPlastic,
+		hubFolder,
+		true,
+		true
+	)
+	createPart(
+		"SafeLinePillar_Right",
+		Vector3.new(4, 16, 4),
+		CFrame.new(ZONE_WIDTH * 0.5, GROUND_TOP_Y + 8, SAFE_LINE_Z),
+		archColor,
+		Enum.Material.SmoothPlastic,
+		hubFolder,
+		true,
+		true
+	)
+	createSignBoard(
+		"SafeLineBanner",
+		CFrame.new(0, GROUND_TOP_Y + 15.5, SAFE_LINE_Z),
+		Vector3.new(ZONE_WIDTH + 4, 4, 2),
+		Color3.fromRGB(45, 55, 75),
+		"SAFE LINE -> ENTER BOSS ZONES",
+		Color3.fromRGB(255, 225, 95),
+		hubFolder
+	)
 end
 
-local function findZone21SpawnPart(): BasePart?
-	for _, spawnInst in ipairs(CollectionService:GetTagged("BossSpawn")) do
-		if spawnInst:IsA("BasePart") and getZoneFromInstance(spawnInst) == MAX_ZONES then
-			return spawnInst
-		end
-	end
-	return nil
-end
-
-local function buildZones(generatedWorld: Folder, createdStarterFloor: boolean, groundTopY: number)
-	local existingBossZones: { [number]: boolean } = {}
-	for _, spawnInst in ipairs(CollectionService:GetTagged("BossSpawn")) do
-		local zoneNum = getZoneFromInstance(spawnInst, 1)
-		if zoneNum then
-			existingBossZones[zoneNum] = true
-		end
-	end
-
-	local existingGateZones: { [number]: boolean } = {}
-	for _, gateInst in ipairs(CollectionService:GetTagged("ZoneGate")) do
-		local zoneNum = getZoneFromInstance(gateInst)
-		if zoneNum then
-			existingGateZones[zoneNum] = true
-		end
-	end
-
-	local shouldBuildRevealColumn = (#CollectionService:GetTagged("RevealColumn") == 0)
-
-	local zonesFolder: Folder? = nil
-	local arenaTopY = if createdStarterFloor then groundTopY else groundTopY + 0.05
-	local baseFloorColor = Color3.fromRGB(42, 46, 58)
-	local wallColor = Color3.fromRGB(34, 38, 48)
+local function buildZoneTrack(generatedWorld: Folder)
+	local zonesFolder = getOrCreateFolder(generatedWorld, "Zones")
+	local trackColorA = Color3.fromRGB(215, 200, 165)
+	local trackColorB = Color3.fromRGB(200, 185, 150)
 
 	for zone = 1, MAX_ZONES do
-		local needsBossZone = not existingBossZones[zone]
-		local needsGate = zone >= 2 and not existingGateZones[zone]
-		local needsReveal = zone == MAX_ZONES and shouldBuildRevealColumn
-
-		if not needsBossZone and not needsGate and not needsReveal then
-			continue
-		end
-
 		local zoneData = ZoneConfig[zone]
-		local zoneName = if zoneData then zoneData.Name else string.format("Zone%d", zone)
-		local accentColor = if zoneData and zoneData.BodyColor
-			then zoneData.BodyColor
-			else Color3.fromRGB(160, 160, 180)
-		local floorColor = baseFloorColor:Lerp(accentColor, 0.22)
+		local zoneZStart = SAFE_LINE_Z - ((zone - 1) * ZONE_LENGTH)
+		local zoneZCenter = zoneZStart - (ZONE_LENGTH * 0.5)
+		local zoneFolder = getOrCreateFolder(zonesFolder, string.format("Zone_%02d", zone))
 
-		local zStart = -STARTER_HALF_Z - ((zone - 1) * ZONE_LENGTH)
-		local zEnd = zStart - ZONE_LENGTH
-		local zCenter = zStart - (ZONE_LENGTH * 0.5)
+		local floorColor = if zone == 21
+			then Color3.fromRGB(45, 38, 62)
+			elseif zone % 2 == 0 then trackColorA
+			else trackColorB
 
-		local zoneFolder: Folder? = nil
-		if needsBossZone or needsGate or (needsReveal and needsBossZone) then
-			local parentZones = zonesFolder or getOrCreateFolder(generatedWorld, "Zones")
-			zonesFolder = parentZones
-			zoneFolder = getOrCreateFolder(parentZones, string.format("Zone_%02d_%s", zone, zoneName))
-		end
+		createPart(
+			"ZoneFloor",
+			Vector3.new(ZONE_WIDTH, 2, ZONE_LENGTH),
+			CFrame.new(0, GROUND_TOP_Y - 1, zoneZCenter),
+			floorColor,
+			Enum.Material.SmoothPlastic,
+			zoneFolder,
+			true,
+			true
+		)
 
-		if needsBossZone and zoneFolder then
-			createPart(
-				string.format("Zone%d_Floor", zone),
-				Vector3.new(ZONE_WIDTH, 2, ZONE_LENGTH),
-				Vector3.new(0, arenaTopY - 1, zCenter),
-				floorColor,
-				Enum.Material.SmoothPlastic,
-				zoneFolder
-			)
+		-- Orange wooden stud SpeedSign at zone entrance
+		local recSpeed = if zoneData then zoneData.RecommendedSpeed else 0
+		local zoneName = if zoneData then zoneData.Name else string.format("Zone %d", zone)
+		local speedSign = createSignBoard(
+			string.format("SpeedSign_%d", zone),
+			CFrame.new(-(ZONE_WIDTH * 0.5) + 5, GROUND_TOP_Y + 3.5, zoneZStart - 4),
+			Vector3.new(9, 4.5, 0.8),
+			Color3.fromRGB(235, 130, 42),
+			string.format("ZONE %d: %s\nRec. Speed: %d", zone, zoneName, recSpeed),
+			Color3.fromRGB(255, 255, 255),
+			zoneFolder
+		)
+		speedSign:SetAttribute("ZoneNumber", zone)
+		CollectionService:AddTag(speedSign, "SpeedSign")
 
-			createPart(
-				string.format("Zone%d_WallLeft", zone),
-				Vector3.new(WALL_THICKNESS, WALL_HEIGHT, ZONE_LENGTH),
-				Vector3.new(-(ZONE_WIDTH * 0.5 + 1), arenaTopY + (WALL_HEIGHT * 0.5), zCenter),
-				wallColor,
-				Enum.Material.Slate,
-				zoneFolder
-			)
-			createPart(
-				string.format("Zone%d_WallRight", zone),
-				Vector3.new(WALL_THICKNESS, WALL_HEIGHT, ZONE_LENGTH),
-				Vector3.new((ZONE_WIDTH * 0.5 + 1), arenaTopY + (WALL_HEIGHT * 0.5), zCenter),
-				wallColor,
-				Enum.Material.Slate,
-				zoneFolder
-			)
+		-- BossSpawn at zone center
+		local bossSpawn = createPart(
+			string.format("BossSpawn_%d", zone),
+			Vector3.new(8, 0.4, 8),
+			CFrame.new(0, GROUND_TOP_Y + 0.2, zoneZCenter),
+			Color3.fromRGB(190, 65, 65),
+			Enum.Material.SmoothPlastic,
+			zoneFolder,
+			false,
+			true
+		)
+		bossSpawn.Transparency = 0.35
+		bossSpawn:SetAttribute("ZoneNumber", zone)
+		CollectionService:AddTag(bossSpawn, "BossSpawn")
 
-			if zone == MAX_ZONES then
-				createPart(
-					"Zone21_WallBack",
-					Vector3.new(ZONE_WIDTH + (WALL_THICKNESS * 2), WALL_HEIGHT, WALL_THICKNESS),
-					Vector3.new(0, arenaTopY + (WALL_HEIGHT * 0.5), zEnd - 1),
-					wallColor,
-					Enum.Material.Slate,
-					zoneFolder
-				)
-			end
-
-			local bossSpawn = createPart(
-				string.format("BossSpawn_%d", zone),
-				Vector3.new(8, 0.5, 8),
-				Vector3.new(0, arenaTopY + 0.25, zCenter - 10),
-				accentColor,
-				Enum.Material.SmoothPlastic,
-				zoneFolder,
-				false
-			)
-			bossSpawn.Transparency = 0.7
-			bossSpawn.CanQuery = false
-			bossSpawn.CanTouch = false
-			bossSpawn:SetAttribute("ZoneNumber", zone)
-			bossSpawn:SetAttribute("Zone", zone)
-			CollectionService:AddTag(bossSpawn, "BossSpawn")
-		end
-
-		if needsGate and zoneFolder then
-			local gate = createPart(
-				string.format("ZoneGate_%d", zone),
-				Vector3.new(ZONE_WIDTH - 2, 10, 1.5),
-				Vector3.new(0, arenaTopY + 5, zStart),
-				accentColor,
-				Enum.Material.ForceField,
-				zoneFolder,
-				false
-			)
-			gate.Transparency = 0.72
-			gate.CanQuery = false
-			gate.CanTouch = true
-			gate:SetAttribute("ZoneNumber", zone)
-			gate:SetAttribute("Zone", zone)
-			CollectionService:AddTag(gate, "ZoneGate")
-		end
-
-		if needsReveal then
-			local spawn21 = if existingBossZones[MAX_ZONES] then findZone21SpawnPart() else nil
-			local revealPos = if spawn21
-				then spawn21.Position + Vector3.new(18, 0.15, 14)
-				else Vector3.new(24, arenaTopY + 0.4, zStart - 16)
-			local revealParent: Instance = if spawn21 then generatedWorld else (zoneFolder or generatedWorld)
-			local revealColumn = createPart(
+		if zone == 21 then
+			local revealCol = createPart(
 				"RevealColumn",
-				Vector3.new(5, 0.8, 5),
-				revealPos,
-				Color3.fromRGB(48, 34, 72),
-				Enum.Material.Slate,
-				revealParent
+				Vector3.new(4.5, 10, 4.5),
+				CFrame.new(ZONE_WIDTH * 0.5 - 10, GROUND_TOP_Y + 5, zoneZStart - 14),
+				Color3.fromRGB(95, 225, 255),
+				Enum.Material.Neon,
+				zoneFolder,
+				true,
+				false
 			)
-			CollectionService:AddTag(revealColumn, "RevealColumn")
+			CollectionService:AddTag(revealCol, "RevealColumn")
+
+			createSignBoard(
+				"Zone21WarningSign",
+				CFrame.new(0, GROUND_TOP_Y + 5, zoneZStart - 6),
+				Vector3.new(22, 4, 0.8),
+				Color3.fromRGB(165, 35, 45),
+				"⚠ The Invisible Beast lurks here! Use the Reveal Column!",
+				Color3.fromRGB(255, 240, 120),
+				zoneFolder
+			)
 		end
 	end
 end
@@ -376,9 +548,19 @@ function WorldBootstrapService.Init()
 	end
 	hasBootstrapped = true
 
+	-- Remove any neutral SpawnLocation so players spawn on assigned PlotSpawn
+	for _, desc in ipairs(workspace:GetDescendants()) do
+		if desc:IsA("SpawnLocation") and desc.Neutral then
+			desc:Destroy()
+		end
+	end
+
+	setupDaylightLighting()
+
 	local generatedWorld = getOrCreateFolder(workspace, "GeneratedWorld")
-	local createdStarterFloor, groundTopY = buildStarterBase(generatedWorld)
-	buildZones(generatedWorld, createdStarterFloor, groundTopY)
+	buildStudGrassTerrain(generatedWorld)
+	buildCourtyardAndPlots(generatedWorld)
+	buildZoneTrack(generatedWorld)
 end
 
 return WorldBootstrapService

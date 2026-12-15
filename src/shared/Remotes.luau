@@ -6,37 +6,50 @@ local RunService = game:GetService("RunService")
 export type RemotesTable = {
 	GunFire: RemoteEvent,
 	GunReload: RemoteEvent,
-	GunVfx: RemoteEvent,
+	GunVfx: UnreliableRemoteEvent,
 	HitConfirm: RemoteEvent,
 	GunState: RemoteEvent,
+	EggHatched: RemoteEvent,
+	RevealBoss: RemoteEvent,
+	BossSlamVfx: RemoteEvent,
+	ZoneNotice: RemoteEvent,
 	BuyOrEquipGun: RemoteEvent,
 	GunInventorySync: RemoteEvent,
 	OpenGunShop: RemoteEvent,
-	HatchEgg: RemoteEvent,
-	EggHatched: RemoteEvent,
-	RevealBoss: RemoteEvent,
-	ZoneNotice: RemoteEvent,
 	RequestBaseUpgrade: RemoteEvent,
 	TeleportToZone: RemoteEvent,
-	BossSlamVfx: RemoteEvent,
+	UpgradeTreadmill: RemoteEvent,
+	CollectBaseCash: RemoteEvent,
+	EggRouletteStart: RemoteEvent,
+	EggRouletteSkip: RemoteEvent,
+	EggCarryState: RemoteEvent,
+	PlotAnimalsSync: RemoteEvent,
+	BossCreditSync: RemoteEvent,
+	GuardDangerCue: RemoteEvent,
 }
 
-local REMOTE_NAMES = {
+local RELIABLE_REMOTE_NAMES = {
 	"GunFire",
 	"GunReload",
-	"GunVfx",
 	"HitConfirm",
 	"GunState",
+	"EggHatched",
+	"RevealBoss",
+	"BossSlamVfx",
+	"ZoneNotice",
 	"BuyOrEquipGun",
 	"GunInventorySync",
 	"OpenGunShop",
-	"HatchEgg",
-	"EggHatched",
-	"RevealBoss",
-	"ZoneNotice",
 	"RequestBaseUpgrade",
 	"TeleportToZone",
-	"BossSlamVfx",
+	"UpgradeTreadmill",
+	"CollectBaseCash",
+	"EggRouletteStart",
+	"EggRouletteSkip",
+	"EggCarryState",
+	"PlotAnimalsSync",
+	"BossCreditSync",
+	"GuardDangerCue",
 }
 
 local function getOrCreateRemotesFolder(): Folder
@@ -62,6 +75,9 @@ local function getOrCreateRemoteEvent(folder: Folder, name: string): RemoteEvent
 	end
 
 	if RunService:IsServer() then
+		if existing then
+			existing:Destroy()
+		end
 		local remote = Instance.new("RemoteEvent")
 		remote.Name = name
 		remote.Parent = folder
@@ -71,28 +87,56 @@ local function getOrCreateRemoteEvent(folder: Folder, name: string): RemoteEvent
 	return folder:WaitForChild(name) :: RemoteEvent
 end
 
+local function getOrCreateUnreliableRemoteEvent(folder: Folder, name: string): UnreliableRemoteEvent
+	local existing = folder:FindFirstChild(name)
+	if existing and existing:IsA("UnreliableRemoteEvent") then
+		return existing
+	end
+
+	if RunService:IsServer() then
+		if existing then
+			existing:Destroy()
+		end
+		local remote = Instance.new("UnreliableRemoteEvent")
+		remote.Name = name
+		remote.Parent = folder
+		return remote
+	end
+
+	return folder:WaitForChild(name) :: UnreliableRemoteEvent
+end
+
 local remotesFolder = getOrCreateRemotesFolder()
 local remotesMap: { [string]: RemoteEvent } = {}
-for _, remoteName in REMOTE_NAMES do
+for _, remoteName in RELIABLE_REMOTE_NAMES do
 	remotesMap[remoteName] = getOrCreateRemoteEvent(remotesFolder, remoteName)
 end
+
+local gunVfxRemote = getOrCreateUnreliableRemoteEvent(remotesFolder, "GunVfx")
 
 local Remotes: RemotesTable = {
 	GunFire = remotesMap.GunFire,
 	GunReload = remotesMap.GunReload,
-	GunVfx = remotesMap.GunVfx,
+	GunVfx = gunVfxRemote,
 	HitConfirm = remotesMap.HitConfirm,
 	GunState = remotesMap.GunState,
+	EggHatched = remotesMap.EggHatched,
+	RevealBoss = remotesMap.RevealBoss,
+	BossSlamVfx = remotesMap.BossSlamVfx,
+	ZoneNotice = remotesMap.ZoneNotice,
 	BuyOrEquipGun = remotesMap.BuyOrEquipGun,
 	GunInventorySync = remotesMap.GunInventorySync,
 	OpenGunShop = remotesMap.OpenGunShop,
-	HatchEgg = remotesMap.HatchEgg,
-	EggHatched = remotesMap.EggHatched,
-	RevealBoss = remotesMap.RevealBoss,
-	ZoneNotice = remotesMap.ZoneNotice,
 	RequestBaseUpgrade = remotesMap.RequestBaseUpgrade,
 	TeleportToZone = remotesMap.TeleportToZone,
-	BossSlamVfx = remotesMap.BossSlamVfx,
+	UpgradeTreadmill = remotesMap.UpgradeTreadmill,
+	CollectBaseCash = remotesMap.CollectBaseCash,
+	EggRouletteStart = remotesMap.EggRouletteStart,
+	EggRouletteSkip = remotesMap.EggRouletteSkip,
+	EggCarryState = remotesMap.EggCarryState,
+	PlotAnimalsSync = remotesMap.PlotAnimalsSync,
+	BossCreditSync = remotesMap.BossCreditSync,
+	GuardDangerCue = remotesMap.GuardDangerCue,
 }
 
 return Remotes

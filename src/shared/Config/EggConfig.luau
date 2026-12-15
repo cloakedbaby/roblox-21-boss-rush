@@ -1,224 +1,285 @@
 --!strict
 
-export type PetReward = {
-	PetName: string,
+export type AnimalData = {
+	Id: string,
+	Name: string,
+	EggId: string,
+	EggDisplayName: string,
 	Rarity: string,
-	Weight: number,
+	Archetype: string,
+	IncomePerSec: number,
 	DamageMultiplier: number,
-	SpeedMultiplier: number,
-	PrimaryColor: Color3?,
-	SecondaryColor: Color3?,
-	AccentColor: Color3?,
-	Archetype: string?,
+	PrimaryColor: Color3,
+	GlowColor: Color3,
 }
 
-export type EggData = {
-	DisplayName: string,
-	CostCoins: number,
-	Pool: { PetReward },
+export type RouletteStripEntry = {
+	eggId: string,
+	rarity: string,
+	eggName: string,
 }
 
-local EggConfig: { [string]: EggData } = {
-	StarterEgg = {
-		DisplayName = "Backyard Egg",
-		CostCoins = 100,
-		Pool = {
-			{
-				PetName = "Backyard Pup",
-				Rarity = "Common",
-				Weight = 60,
-				DamageMultiplier = 1.15,
-				SpeedMultiplier = 1.05,
-				PrimaryColor = Color3.fromRGB(212, 172, 122),
-				SecondaryColor = Color3.fromRGB(165, 120, 74),
-				AccentColor = Color3.fromRGB(255, 215, 120),
-				Archetype = "Beast",
-			},
-			{
-				PetName = "Forest Fox",
-				Rarity = "Rare",
-				Weight = 30,
-				DamageMultiplier = 1.35,
-				SpeedMultiplier = 1.10,
-				PrimaryColor = Color3.fromRGB(235, 118, 44),
-				SecondaryColor = Color3.fromRGB(180, 76, 24),
-				AccentColor = Color3.fromRGB(255, 190, 95),
-				Archetype = "Beast",
-			},
-			{
-				PetName = "Wild Wolf",
-				Rarity = "Epic",
-				Weight = 9,
-				DamageMultiplier = 1.75,
-				SpeedMultiplier = 1.15,
-				PrimaryColor = Color3.fromRGB(138, 148, 165),
-				SecondaryColor = Color3.fromRGB(92, 102, 118),
-				AccentColor = Color3.fromRGB(115, 225, 255),
-				Archetype = "Beast",
-			},
-			{
-				PetName = "Alpha Bear",
-				Rarity = "Mythic",
-				Weight = 1,
-				DamageMultiplier = 2.50,
-				SpeedMultiplier = 1.25,
-				PrimaryColor = Color3.fromRGB(128, 82, 48),
-				SecondaryColor = Color3.fromRGB(88, 52, 28),
-				AccentColor = Color3.fromRGB(255, 188, 66),
-				Archetype = "Beast",
-			},
-		},
+local RARITIES: { string } = {
+	"Common",
+	"Uncommon",
+	"Rare",
+	"Epic",
+	"Mythic",
+	"Secret",
+	"Divine",
+}
+
+local RARITY_COLORS: { [string]: Color3 } = {
+	Common = Color3.fromRGB(185, 195, 210),
+	Uncommon = Color3.fromRGB(95, 225, 125),
+	Rare = Color3.fromRGB(85, 175, 255),
+	Epic = Color3.fromRGB(185, 95, 255),
+	Mythic = Color3.fromRGB(255, 185, 55),
+	Secret = Color3.fromRGB(255, 65, 115),
+	Divine = Color3.fromRGB(95, 245, 255),
+}
+
+local animalsList: { AnimalData } = {
+	{
+		Id = "BackyardPup",
+		Name = "Backyard Pup",
+		EggId = "BackyardEgg",
+		EggDisplayName = "Backyard Egg",
+		Rarity = "Common",
+		Archetype = "Beast",
+		IncomePerSec = 12,
+		DamageMultiplier = 1.20,
+		PrimaryColor = Color3.fromRGB(212, 172, 122),
+		GlowColor = Color3.fromRGB(245, 210, 130),
 	},
-	LavaEgg = {
-		DisplayName = "Lava Egg",
-		CostCoins = 800,
-		Pool = {
-			{
-				PetName = "Ember Imp",
-				Rarity = "Common",
-				Weight = 60,
-				DamageMultiplier = 2.00,
-				SpeedMultiplier = 1.10,
-				PrimaryColor = Color3.fromRGB(220, 72, 42),
-				SecondaryColor = Color3.fromRGB(150, 38, 22),
-				AccentColor = Color3.fromRGB(255, 155, 55),
-				Archetype = "Horned",
-			},
-			{
-				PetName = "Magma Hound",
-				Rarity = "Rare",
-				Weight = 30,
-				DamageMultiplier = 2.60,
-				SpeedMultiplier = 1.15,
-				PrimaryColor = Color3.fromRGB(58, 36, 36),
-				SecondaryColor = Color3.fromRGB(38, 22, 22),
-				AccentColor = Color3.fromRGB(255, 95, 35),
-				Archetype = "Beast",
-			},
-			{
-				PetName = "Sky Seraph",
-				Rarity = "Epic",
-				Weight = 9,
-				DamageMultiplier = 3.40,
-				SpeedMultiplier = 1.22,
-				PrimaryColor = Color3.fromRGB(238, 242, 252),
-				SecondaryColor = Color3.fromRGB(175, 208, 245),
-				AccentColor = Color3.fromRGB(255, 222, 115),
-				Archetype = "Winged",
-			},
-			{
-				PetName = "Ancient Kong",
-				Rarity = "Mythic",
-				Weight = 1,
-				DamageMultiplier = 4.75,
-				SpeedMultiplier = 1.30,
-				PrimaryColor = Color3.fromRGB(82, 74, 68),
-				SecondaryColor = Color3.fromRGB(54, 48, 44),
-				AccentColor = Color3.fromRGB(120, 235, 130),
-				Archetype = "Beast",
-			},
-		},
+	{
+		Id = "ForestFox",
+		Name = "Forest Fox",
+		EggId = "WildlifeEgg",
+		EggDisplayName = "Wildlife Egg",
+		Rarity = "Uncommon",
+		Archetype = "Beast",
+		IncomePerSec = 28,
+		DamageMultiplier = 1.45,
+		PrimaryColor = Color3.fromRGB(235, 118, 44),
+		GlowColor = Color3.fromRGB(115, 235, 135),
 	},
-	FrostEgg = {
-		DisplayName = "Frost Egg",
-		CostCoins = 3500,
-		Pool = {
-			{
-				PetName = "Abyssal Squid",
-				Rarity = "Common",
-				Weight = 60,
-				DamageMultiplier = 3.50,
-				SpeedMultiplier = 1.15,
-				PrimaryColor = Color3.fromRGB(36, 98, 135),
-				SecondaryColor = Color3.fromRGB(22, 66, 96),
-				AccentColor = Color3.fromRGB(75, 235, 230),
-				Archetype = "Mystic",
-			},
-			{
-				PetName = "Yeti Cub",
-				Rarity = "Rare",
-				Weight = 30,
-				DamageMultiplier = 4.50,
-				SpeedMultiplier = 1.20,
-				PrimaryColor = Color3.fromRGB(224, 240, 252),
-				SecondaryColor = Color3.fromRGB(165, 202, 228),
-				AccentColor = Color3.fromRGB(115, 228, 255),
-				Archetype = "Beast",
-			},
-			{
-				PetName = "Crystal Golem",
-				Rarity = "Epic",
-				Weight = 9,
-				DamageMultiplier = 6.00,
-				SpeedMultiplier = 1.28,
-				PrimaryColor = Color3.fromRGB(85, 195, 225),
-				SecondaryColor = Color3.fromRGB(52, 145, 185),
-				AccentColor = Color3.fromRGB(180, 252, 255),
-				Archetype = "Horned",
-			},
-			{
-				PetName = "Frost Monarch",
-				Rarity = "Mythic",
-				Weight = 1,
-				DamageMultiplier = 8.50,
-				SpeedMultiplier = 1.35,
-				PrimaryColor = Color3.fromRGB(70, 142, 225),
-				SecondaryColor = Color3.fromRGB(45, 98, 175),
-				AccentColor = Color3.fromRGB(190, 240, 255),
-				Archetype = "Horned",
-			},
-		},
+	{
+		Id = "MagmaImp",
+		Name = "Magma Imp",
+		EggId = "LavaEgg",
+		EggDisplayName = "Lava Egg",
+		Rarity = "Uncommon",
+		Archetype = "Horned",
+		IncomePerSec = 65,
+		DamageMultiplier = 1.85,
+		PrimaryColor = Color3.fromRGB(220, 72, 42),
+		GlowColor = Color3.fromRGB(255, 145, 50),
 	},
-	CosmicEgg = {
-		DisplayName = "Cosmic Egg",
-		CostCoins = 14000,
-		Pool = {
-			{
-				PetName = "Cyber Drone",
-				Rarity = "Common",
-				Weight = 60,
-				DamageMultiplier = 6.50,
-				SpeedMultiplier = 1.22,
-				PrimaryColor = Color3.fromRGB(68, 78, 96),
-				SecondaryColor = Color3.fromRGB(44, 52, 66),
-				AccentColor = Color3.fromRGB(65, 225, 255),
-				Archetype = "Mystic",
-			},
-			{
-				PetName = "Void Wyvern",
-				Rarity = "Rare",
-				Weight = 30,
-				DamageMultiplier = 8.50,
-				SpeedMultiplier = 1.28,
-				PrimaryColor = Color3.fromRGB(52, 30, 86),
-				SecondaryColor = Color3.fromRGB(34, 18, 58),
-				AccentColor = Color3.fromRGB(205, 85, 255),
-				Archetype = "Winged",
-			},
-			{
-				PetName = "Chrono Phoenix",
-				Rarity = "Epic",
-				Weight = 9,
-				DamageMultiplier = 11.50,
-				SpeedMultiplier = 1.35,
-				PrimaryColor = Color3.fromRGB(228, 138, 42),
-				SecondaryColor = Color3.fromRGB(172, 74, 24),
-				AccentColor = Color3.fromRGB(255, 226, 96),
-				Archetype = "Winged",
-			},
-			{
-				PetName = "Unseen Oracle",
-				Rarity = "Mythic",
-				Weight = 1,
-				DamageMultiplier = 16.00,
-				SpeedMultiplier = 1.45,
-				PrimaryColor = Color3.fromRGB(40, 34, 78),
-				SecondaryColor = Color3.fromRGB(26, 20, 54),
-				AccentColor = Color3.fromRGB(170, 125, 255),
-				Archetype = "Mystic",
-			},
-		},
+	{
+		Id = "FrostYetiCub",
+		Name = "Frost Yeti Cub",
+		EggId = "FrostEgg",
+		EggDisplayName = "Frost Egg",
+		Rarity = "Rare",
+		Archetype = "Beast",
+		IncomePerSec = 140,
+		DamageMultiplier = 2.40,
+		PrimaryColor = Color3.fromRGB(210, 235, 252),
+		GlowColor = Color3.fromRGB(95, 205, 255),
+	},
+	{
+		Id = "AbyssalKrakenlet",
+		Name = "Abyssal Krakenlet",
+		EggId = "AbyssEgg",
+		EggDisplayName = "Abyss Egg",
+		Rarity = "Rare",
+		Archetype = "Mystic",
+		IncomePerSec = 320,
+		DamageMultiplier = 3.20,
+		PrimaryColor = Color3.fromRGB(45, 115, 165),
+		GlowColor = Color3.fromRGB(75, 235, 230),
+	},
+	{
+		Id = "SkySeraph",
+		Name = "Sky Seraph",
+		EggId = "HeavenEgg",
+		EggDisplayName = "Heaven Egg",
+		Rarity = "Epic",
+		Archetype = "Winged",
+		IncomePerSec = 750,
+		DamageMultiplier = 4.20,
+		PrimaryColor = Color3.fromRGB(238, 242, 252),
+		GlowColor = Color3.fromRGB(255, 222, 115),
+	},
+	{
+		Id = "MiniKingKong",
+		Name = "Mini King Kong",
+		EggId = "AncientEgg",
+		EggDisplayName = "Ancient Egg",
+		Rarity = "Epic",
+		Archetype = "Beast",
+		IncomePerSec = 1600,
+		DamageMultiplier = 5.80,
+		PrimaryColor = Color3.fromRGB(74, 66, 60),
+		GlowColor = Color3.fromRGB(255, 195, 55),
+	},
+	{
+		Id = "CyberMechaWolf",
+		Name = "Cyber Mecha Wolf",
+		EggId = "CyberEgg",
+		EggDisplayName = "Cyber Egg",
+		Rarity = "Mythic",
+		Archetype = "Horned",
+		IncomePerSec = 3400,
+		DamageMultiplier = 7.80,
+		PrimaryColor = Color3.fromRGB(68, 86, 128),
+		GlowColor = Color3.fromRGB(65, 245, 255),
+	},
+	{
+		Id = "PhantomReaperCub",
+		Name = "Phantom Reaper Cub",
+		EggId = "PhantomEgg",
+		EggDisplayName = "Phantom Egg",
+		Rarity = "Mythic",
+		Archetype = "Mystic",
+		IncomePerSec = 6500,
+		DamageMultiplier = 10.5,
+		PrimaryColor = Color3.fromRGB(85, 55, 125),
+		GlowColor = Color3.fromRGB(205, 115, 255),
+	},
+	{
+		Id = "KaijuHatchling",
+		Name = "Kaiju Hatchling",
+		EggId = "KaijuEgg",
+		EggDisplayName = "Kaiju Egg",
+		Rarity = "Secret",
+		Archetype = "Horned",
+		IncomePerSec = 12000,
+		DamageMultiplier = 13.5,
+		PrimaryColor = Color3.fromRGB(48, 65, 58),
+		GlowColor = Color3.fromRGB(85, 255, 165),
+	},
+	{
+		Id = "ScrambledExperiment001",
+		Name = "Scrambled Experiment #001",
+		EggId = "LabEgg",
+		EggDisplayName = "Experiment Egg",
+		Rarity = "Secret",
+		Archetype = "Mystic",
+		IncomePerSec = 20000,
+		DamageMultiplier = 17.0,
+		PrimaryColor = Color3.fromRGB(245, 235, 145),
+		GlowColor = Color3.fromRGB(255, 75, 145),
+	},
+	{
+		Id = "VoidLeviathanSpawn",
+		Name = "Void Leviathan Spawn",
+		EggId = "VoidEgg",
+		EggDisplayName = "Void Egg",
+		Rarity = "Secret",
+		Archetype = "Winged",
+		IncomePerSec = 28000,
+		DamageMultiplier = 20.0,
+		PrimaryColor = Color3.fromRGB(52, 28, 92),
+		GlowColor = Color3.fromRGB(215, 95, 255),
+	},
+	{
+		Id = "CosmicDragonling",
+		Name = "Cosmic Dragonling",
+		EggId = "CosmicEgg",
+		EggDisplayName = "Cosmic Egg",
+		Rarity = "Divine",
+		Archetype = "Winged",
+		IncomePerSec = 36000,
+		DamageMultiplier = 22.5,
+		PrimaryColor = Color3.fromRGB(135, 72, 225),
+		GlowColor = Color3.fromRGB(115, 245, 255),
+	},
+	{
+		Id = "DivineAlienSovereign",
+		Name = "Divine Alien Sovereign",
+		EggId = "UnseenEgg",
+		EggDisplayName = "Sovereign Egg",
+		Rarity = "Divine",
+		Archetype = "Mystic",
+		IncomePerSec = 45000,
+		DamageMultiplier = 25.0,
+		PrimaryColor = Color3.fromRGB(65, 215, 195),
+		GlowColor = Color3.fromRGB(145, 255, 245),
 	},
 }
+
+local animalsById: { [string]: AnimalData } = {}
+for _, animal in animalsList do
+	animalsById[animal.Id] = animal
+end
+
+local EggConfig = {
+	Rarities = RARITIES,
+	Animals = animalsById,
+	AnimalsList = animalsList,
+}
+
+function EggConfig.GetAnimalById(id: string): AnimalData?
+	return animalsById[id]
+end
+
+function EggConfig.GetRarityColor(rarity: string): Color3
+	return RARITY_COLORS[rarity] or RARITY_COLORS.Common
+end
+
+local function pickWeightedAnimalForZone(zone: number): AnimalData
+	local clampedZone = math.clamp(math.floor(zone), 1, 21)
+	local maxIndex = math.clamp(math.ceil((clampedZone / 21) * #animalsList) + 2, 2, #animalsList)
+	local minIndex = math.clamp(maxIndex - 5, 1, maxIndex)
+
+	local totalWeight = 0
+	local candidates: { { animal: AnimalData, weight: number } } = {}
+	for i = minIndex, maxIndex do
+		local animal = animalsList[i]
+		local distanceFromTop = maxIndex - i
+		local weight = math.max(1, math.floor((distanceFromTop + 1) ^ 1.6 * 10))
+		totalWeight += weight
+		table.insert(candidates, { animal = animal, weight = weight })
+	end
+
+	local roll = math.random() * totalWeight
+	local cumulative = 0
+	for _, entry in candidates do
+		cumulative += entry.weight
+		if roll <= cumulative then
+			return entry.animal
+		end
+	end
+
+	return candidates[1].animal
+end
+
+function EggConfig.RollRouletteEggForZone(zone: number): (string, string, AnimalData, { RouletteStripEntry })
+	local wonAnimal = pickWeightedAnimalForZone(zone)
+	local strip: { RouletteStripEntry } = {}
+	local stripLength = 25
+	local winSlot = 21
+
+	for i = 1, stripLength do
+		if i == winSlot then
+			table.insert(strip, {
+				eggId = wonAnimal.EggId,
+				rarity = wonAnimal.Rarity,
+				eggName = wonAnimal.EggDisplayName,
+			})
+		else
+			local decoy = animalsList[math.random(1, #animalsList)]
+			table.insert(strip, {
+				eggId = decoy.EggId,
+				rarity = decoy.Rarity,
+				eggName = decoy.EggDisplayName,
+			})
+		end
+	end
+
+	return wonAnimal.EggId, wonAnimal.Rarity, wonAnimal, strip
+end
 
 return EggConfig

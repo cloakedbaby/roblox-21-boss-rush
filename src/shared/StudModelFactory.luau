@@ -1,5 +1,7 @@
 --!strict
 
+local AssetRegistry = require(script.Parent.AssetRegistry)
+local EggConfig = require(script.Parent.Config.EggConfig)
 local ZoneConfig = require(script.Parent.Config.ZoneConfig)
 
 export type BossRigMetrics = {
@@ -433,17 +435,19 @@ local function buildMagmaDemonPreset(): PresetDefinition
 end
 
 local function buildKingKongPreset(): PresetDefinition
-	local furDark = Color3.fromRGB(58, 52, 48)
-	local furMid = Color3.fromRGB(84, 74, 65)
+	local furDark = Color3.fromRGB(54, 48, 44)
+	local furMid = Color3.fromRGB(82, 72, 62)
 	local skinTan = Color3.fromRGB(135, 108, 86)
-	local eyeAmber = Color3.fromRGB(255, 175, 45)
+	local eyeRed = Color3.fromRGB(255, 45, 45)
+	local mouthRed = Color3.fromRGB(175, 28, 34)
+	local fangWhite = Color3.fromRGB(248, 246, 238)
 	local crownGold = Color3.fromRGB(255, 208, 48)
 
 	return {
 		coreWidth = 2.9,
 		coreHeight = 2.4,
 		coreDepth = 1.9,
-		particleColor = eyeAmber,
+		particleColor = eyeRed,
 		lightColor = nil,
 		bricks = {
 			{
@@ -476,9 +480,36 @@ local function buildKingKongPreset(): PresetDefinition
 			},
 			{
 				name = "Snout",
-				size = Vector3.new(1.05, 0.65, 0.65),
-				offset = CFrame.new(0, 1.68, -1.2),
+				size = Vector3.new(1.05, 0.45, 0.65),
+				offset = CFrame.new(0, 1.78, -1.2),
 				color = skinTan,
+				canQuery = false,
+			},
+			{
+				name = "OpenMouth",
+				size = Vector3.new(0.86, 0.36, 0.56),
+				offset = CFrame.new(0, 1.46, -1.16),
+				color = mouthRed,
+				material = Enum.Material.SmoothPlastic,
+				useStuds = false,
+				canQuery = false,
+			},
+			{
+				name = "LeftFang",
+				size = Vector3.new(0.14, 0.2, 0.14),
+				offset = CFrame.new(-0.28, 1.56, -1.4),
+				color = fangWhite,
+				material = Enum.Material.SmoothPlastic,
+				useStuds = false,
+				canQuery = false,
+			},
+			{
+				name = "RightFang",
+				size = Vector3.new(0.14, 0.2, 0.14),
+				offset = CFrame.new(0.28, 1.56, -1.4),
+				color = fangWhite,
+				material = Enum.Material.SmoothPlastic,
+				useStuds = false,
 				canQuery = false,
 			},
 			{
@@ -490,9 +521,39 @@ local function buildKingKongPreset(): PresetDefinition
 				isHeadAccent = true,
 			},
 			{
-				name = "Crown",
-				size = Vector3.new(0.75, 0.45, 0.75),
-				offset = CFrame.new(0, 2.85, -0.45),
+				name = "CrownBase",
+				size = Vector3.new(0.95, 0.24, 0.95),
+				offset = CFrame.new(0, 2.78, -0.45),
+				color = crownGold,
+				material = Enum.Material.Neon,
+				useStuds = false,
+				canQuery = false,
+				isHeadAccent = true,
+			},
+			{
+				name = "CrownLeftProng",
+				size = Vector3.new(0.22, 0.48, 0.22),
+				offset = CFrame.new(-0.34, 3.08, -0.58) * CFrame.Angles(0, 0, math.rad(10)),
+				color = crownGold,
+				material = Enum.Material.Neon,
+				useStuds = false,
+				canQuery = false,
+				isHeadAccent = true,
+			},
+			{
+				name = "CrownCenterProng",
+				size = Vector3.new(0.24, 0.58, 0.24),
+				offset = CFrame.new(0, 3.14, -0.62),
+				color = crownGold,
+				material = Enum.Material.Neon,
+				useStuds = false,
+				canQuery = false,
+				isHeadAccent = true,
+			},
+			{
+				name = "CrownRightProng",
+				size = Vector3.new(0.22, 0.48, 0.22),
+				offset = CFrame.new(0.34, 3.08, -0.58) * CFrame.Angles(0, 0, math.rad(-10)),
 				color = crownGold,
 				material = Enum.Material.Neon,
 				useStuds = false,
@@ -503,7 +564,7 @@ local function buildKingKongPreset(): PresetDefinition
 				name = "LeftEye",
 				size = Vector3.new(0.24, 0.2, 0.14),
 				offset = CFrame.new(-0.38, 2.08, -1.18),
-				color = eyeAmber,
+				color = eyeRed,
 				material = Enum.Material.Neon,
 				useStuds = false,
 				canQuery = false,
@@ -512,7 +573,7 @@ local function buildKingKongPreset(): PresetDefinition
 				name = "RightEye",
 				size = Vector3.new(0.24, 0.2, 0.14),
 				offset = CFrame.new(0.38, 2.08, -1.18),
-				color = eyeAmber,
+				color = eyeRed,
 				material = Enum.Material.Neon,
 				useStuds = false,
 				canQuery = false,
@@ -544,6 +605,24 @@ local function buildKingKongPreset(): PresetDefinition
 				offset = CFrame.new(2.05, -0.35, -0.25),
 				color = furDark,
 				canQuery = true,
+			},
+			{
+				name = "LeftWristCuff",
+				size = Vector3.new(1.12, 0.28, 1.22),
+				offset = CFrame.new(-2.05, -1.08, -0.32),
+				color = crownGold,
+				material = Enum.Material.Neon,
+				useStuds = false,
+				canQuery = false,
+			},
+			{
+				name = "RightWristCuff",
+				size = Vector3.new(1.12, 0.28, 1.22),
+				offset = CFrame.new(2.05, -1.08, -0.32),
+				color = crownGold,
+				material = Enum.Material.Neon,
+				useStuds = false,
+				canQuery = false,
 			},
 			{
 				name = "LeftFist",
@@ -585,6 +664,258 @@ local function buildKingKongPreset(): PresetDefinition
 				size = Vector3.new(1.15, 0.48, 1.45),
 				offset = CFrame.new(0.8, -2.5, -0.1),
 				color = skinTan,
+				canQuery = true,
+			},
+		},
+	}
+end
+
+local function buildKaijuPreset(bodyColor: Color3?): PresetDefinition
+	local scaleDark = darkenColor(bodyColor or Color3.fromRGB(52, 74, 62), 0.72)
+	local scaleMain = bodyColor or Color3.fromRGB(68, 108, 82)
+	local atomicCyan = Color3.fromRGB(75, 245, 215)
+
+	return {
+		coreWidth = 2.65,
+		coreHeight = 2.5,
+		coreDepth = 1.85,
+		particleColor = atomicCyan,
+		lightColor = atomicCyan,
+		bricks = {
+			{
+				name = "Torso",
+				size = Vector3.new(2.65, 2.5, 1.85),
+				offset = CFrame.new(0, 0.25, 0),
+				color = scaleMain,
+				canQuery = true,
+			},
+			{
+				name = "ChestCore",
+				size = Vector3.new(0.95, 1.25, 0.35),
+				offset = CFrame.new(0, 0.35, -0.88),
+				color = atomicCyan,
+				material = Enum.Material.Neon,
+				useStuds = false,
+				canQuery = false,
+			},
+			{
+				name = "Head",
+				size = Vector3.new(1.45, 1.35, 1.65),
+				offset = CFrame.new(0, 2.0, -0.55),
+				color = scaleMain,
+				canQuery = true,
+			},
+			{
+				name = "Jaw",
+				size = Vector3.new(1.2, 0.42, 1.05),
+				offset = CFrame.new(0, 1.38, -0.88),
+				color = scaleDark,
+				canQuery = false,
+			},
+			{
+				name = "LeftEye",
+				size = Vector3.new(0.24, 0.2, 0.14),
+				offset = CFrame.new(-0.42, 2.15, -1.35),
+				color = atomicCyan,
+				material = Enum.Material.Neon,
+				useStuds = false,
+				canQuery = false,
+			},
+			{
+				name = "RightEye",
+				size = Vector3.new(0.24, 0.2, 0.14),
+				offset = CFrame.new(0.42, 2.15, -1.35),
+				color = atomicCyan,
+				material = Enum.Material.Neon,
+				useStuds = false,
+				canQuery = false,
+			},
+			{
+				name = "DorsalTop",
+				size = Vector3.new(0.35, 0.95, 0.65),
+				offset = CFrame.new(0, 1.55, 1.05) * CFrame.Angles(math.rad(-20), 0, 0),
+				color = atomicCyan,
+				material = Enum.Material.Neon,
+				useStuds = false,
+				canQuery = false,
+				isHeadAccent = true,
+			},
+			{
+				name = "DorsalMid",
+				size = Vector3.new(0.4, 1.1, 0.7),
+				offset = CFrame.new(0, 0.45, 1.15) * CFrame.Angles(math.rad(-25), 0, 0),
+				color = atomicCyan,
+				material = Enum.Material.Neon,
+				useStuds = false,
+				canQuery = false,
+			},
+			{
+				name = "Tail",
+				size = Vector3.new(0.85, 0.85, 2.35),
+				offset = CFrame.new(0, -1.1, 1.65) * CFrame.Angles(math.rad(-20), 0, 0),
+				color = scaleDark,
+				canQuery = false,
+			},
+			{
+				name = "LeftArm",
+				size = Vector3.new(0.82, 1.65, 0.9),
+				offset = CFrame.new(-1.8, 0.05, -0.15),
+				color = scaleDark,
+				canQuery = true,
+			},
+			{
+				name = "RightArm",
+				size = Vector3.new(0.82, 1.65, 0.9),
+				offset = CFrame.new(1.8, 0.05, -0.15),
+				color = scaleDark,
+				canQuery = true,
+			},
+			{
+				name = "LeftLeg",
+				size = Vector3.new(0.95, 1.6, 1.05),
+				offset = CFrame.new(-0.72, -1.6, 0),
+				color = scaleDark,
+				canQuery = true,
+			},
+			{
+				name = "RightLeg",
+				size = Vector3.new(0.95, 1.6, 1.05),
+				offset = CFrame.new(0.72, -1.6, 0),
+				color = scaleDark,
+				canQuery = true,
+			},
+			{
+				name = "LeftFoot",
+				size = Vector3.new(1.1, 0.45, 1.35),
+				offset = CFrame.new(-0.72, -2.55, -0.15),
+				color = scaleMain,
+				canQuery = true,
+			},
+			{
+				name = "RightFoot",
+				size = Vector3.new(1.1, 0.45, 1.35),
+				offset = CFrame.new(0.72, -2.55, -0.15),
+				color = scaleMain,
+				canQuery = true,
+			},
+		},
+	}
+end
+
+local function buildAlienExperimentPreset(bodyColor: Color3?): PresetDefinition
+	local hullColor = bodyColor or Color3.fromRGB(115, 215, 135)
+	local darkAlloy = Color3.fromRGB(42, 48, 64)
+	local plasmaNeon = Color3.fromRGB(95, 255, 215)
+
+	return {
+		coreWidth = 2.25,
+		coreHeight = 2.3,
+		coreDepth = 1.4,
+		particleColor = plasmaNeon,
+		lightColor = plasmaNeon,
+		bricks = {
+			{
+				name = "Torso",
+				size = Vector3.new(2.25, 2.3, 1.4),
+				offset = CFrame.new(0, 0.2, 0),
+				color = darkAlloy,
+				canQuery = true,
+			},
+			{
+				name = "ReactorCore",
+				size = Vector3.new(0.9, 0.9, 0.35),
+				offset = CFrame.new(0, 0.35, -0.65),
+				color = plasmaNeon,
+				material = Enum.Material.Neon,
+				useStuds = false,
+				canQuery = false,
+			},
+			{
+				name = "Head",
+				size = Vector3.new(1.55, 1.55, 1.55),
+				offset = CFrame.new(0, 2.05, -0.25),
+				color = hullColor,
+				canQuery = true,
+			},
+			{
+				name = "BrainDome",
+				size = Vector3.new(1.2, 0.75, 1.2),
+				offset = CFrame.new(0, 2.95, -0.25),
+				color = plasmaNeon,
+				material = Enum.Material.Neon,
+				useStuds = false,
+				canQuery = false,
+				isHeadAccent = true,
+			},
+			{
+				name = "Visor",
+				size = Vector3.new(1.25, 0.38, 0.25),
+				offset = CFrame.new(0, 2.1, -0.98),
+				color = Color3.fromRGB(255, 75, 145),
+				material = Enum.Material.Neon,
+				useStuds = false,
+				canQuery = false,
+			},
+			{
+				name = "LeftAntenna",
+				size = Vector3.new(0.16, 0.85, 0.16),
+				offset = CFrame.new(-0.52, 3.25, -0.25) * CFrame.Angles(0, 0, math.rad(16)),
+				color = plasmaNeon,
+				material = Enum.Material.Neon,
+				useStuds = false,
+				canQuery = false,
+				isHeadAccent = true,
+			},
+			{
+				name = "RightAntenna",
+				size = Vector3.new(0.16, 0.85, 0.16),
+				offset = CFrame.new(0.52, 3.25, -0.25) * CFrame.Angles(0, 0, math.rad(-16)),
+				color = plasmaNeon,
+				material = Enum.Material.Neon,
+				useStuds = false,
+				canQuery = false,
+				isHeadAccent = true,
+			},
+			{
+				name = "LeftArm",
+				size = Vector3.new(0.72, 1.75, 0.78),
+				offset = CFrame.new(-1.62, -0.05, -0.05),
+				color = hullColor,
+				canQuery = true,
+			},
+			{
+				name = "RightArm",
+				size = Vector3.new(0.72, 1.75, 0.78),
+				offset = CFrame.new(1.62, -0.05, -0.05),
+				color = hullColor,
+				canQuery = true,
+			},
+			{
+				name = "LeftLeg",
+				size = Vector3.new(0.78, 1.6, 0.82),
+				offset = CFrame.new(-0.62, -1.65, 0),
+				color = darkAlloy,
+				canQuery = true,
+			},
+			{
+				name = "RightLeg",
+				size = Vector3.new(0.78, 1.6, 0.82),
+				offset = CFrame.new(0.62, -1.65, 0),
+				color = darkAlloy,
+				canQuery = true,
+			},
+			{
+				name = "LeftFoot",
+				size = Vector3.new(0.92, 0.42, 1.15),
+				offset = CFrame.new(-0.62, -2.55, -0.12),
+				color = hullColor,
+				canQuery = true,
+			},
+			{
+				name = "RightFoot",
+				size = Vector3.new(0.92, 0.42, 1.15),
+				offset = CFrame.new(0.62, -2.55, -0.12),
+				color = hullColor,
 				canQuery = true,
 			},
 		},
@@ -1096,6 +1427,10 @@ function StudModelFactory.BuildBossModel(
 		preset = buildKingKongPreset()
 	elseif presetName == "IceBigfoot" then
 		preset = buildIceBigfootPreset()
+	elseif presetName == "Kaiju" then
+		preset = buildKaijuPreset(zoneData.BodyColor)
+	elseif presetName == "AlienExperiment" then
+		preset = buildAlienExperimentPreset(zoneData.BodyColor)
 	elseif presetName == "UnseenBeast" then
 		preset = buildUnseenBeastPreset()
 	else
@@ -1728,6 +2063,325 @@ function StudModelFactory.BuildPetModel(
 	emitter.Parent = root
 
 	return model, offsets, emitter
+end
+
+local function makeFactoryPart(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	cf: CFrame,
+	color: Color3,
+	material: Enum.Material,
+	useStuds: boolean,
+	shape: Enum.PartType?,
+	transparency: number?
+): BasePart
+	local part = Instance.new("Part")
+	part.Name = name
+	if shape then
+		part.Shape = shape
+	end
+	part.Size = size
+	part.CFrame = cf
+	part.Color = color
+	part.Material = material
+	part.Transparency = transparency or 0
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Massless = true
+	applyStudSurfaces(part, useStuds)
+	part.Parent = parent
+	return part
+end
+
+function StudModelFactory.BuildEggModel(eggId: string, rarity: string, isCarried: boolean): Model
+	local targetScale = if isCarried then 0.85 else 1.15
+	local assetClone = AssetRegistry.CloneEggAsset(eggId, targetScale)
+	if assetClone then
+		for _, desc in assetClone:GetDescendants() do
+			if desc:IsA("BasePart") then
+				desc.Anchored = not isCarried
+				desc.CanCollide = false
+				desc.CanQuery = false
+				desc.CanTouch = false
+				desc.Massless = true
+			end
+		end
+		return assetClone
+	end
+
+	local rarityColor = EggConfig.GetRarityColor(rarity)
+	local shellColor = Color3.fromRGB(244, 240, 228)
+	local model = Instance.new("Model")
+	model.Name = string.format("Egg_%s", eggId)
+
+	local root = makeFactoryPart(
+		model,
+		"Root",
+		Vector3.new(2.2, 2.8, 2.2) * targetScale,
+		CFrame.new(),
+		shellColor,
+		Enum.Material.Plastic,
+		true,
+		Enum.PartType.Ball,
+		0
+	)
+	model.PrimaryPart = root
+
+	makeFactoryPart(
+		model,
+		"TopCap",
+		Vector3.new(1.55, 1.55, 1.55) * targetScale,
+		CFrame.new(0, 0.82 * targetScale, 0),
+		shellColor,
+		Enum.Material.Plastic,
+		true,
+		Enum.PartType.Ball,
+		0
+	)
+	makeFactoryPart(
+		model,
+		"RarityBand",
+		Vector3.new(2.3, 0.42, 2.3) * targetScale,
+		CFrame.new(0, -0.1 * targetScale, 0),
+		rarityColor,
+		Enum.Material.Neon,
+		false,
+		Enum.PartType.Cylinder,
+		0.1
+	).Orientation =
+		Vector3.new(0, 0, 90)
+
+	makeFactoryPart(
+		model,
+		"SpotFront",
+		Vector3.new(0.55, 0.55, 0.25) * targetScale,
+		CFrame.new(0.35 * targetScale, 0.45 * targetScale, -0.95 * targetScale),
+		rarityColor,
+		Enum.Material.Neon,
+		false,
+		Enum.PartType.Ball,
+		0
+	)
+
+	if isCarried then
+		for _, desc in model:GetDescendants() do
+			if desc:IsA("BasePart") and desc ~= root then
+				desc.Anchored = false
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = root
+				weld.Part1 = desc
+				weld.Parent = desc
+			end
+		end
+		root.Anchored = false
+	end
+
+	return model
+end
+
+function StudModelFactory.BuildBaseAnimalModel(animalData: EggConfig.AnimalData): Model
+	local rarityColor = EggConfig.GetRarityColor(animalData.Rarity)
+	local assetClone = AssetRegistry.CloneAnimalAsset(animalData.Id, 1.0)
+	local model: Model
+	local anchorPart: BasePart
+
+	if assetClone and assetClone.PrimaryPart then
+		model = assetClone
+		anchorPart = assetClone.PrimaryPart
+		for _, desc in model:GetDescendants() do
+			if desc:IsA("BasePart") then
+				desc.Anchored = true
+				desc.CanCollide = false
+				desc.CanQuery = false
+				desc.CanTouch = false
+				desc.CastShadow = false
+			elseif desc:IsA("Humanoid") or desc:IsA("PointLight") then
+				desc:Destroy()
+			end
+		end
+	else
+		local visualSpec: PetVisualSpec = {
+			primaryColor = animalData.PrimaryColor,
+			secondaryColor = darkenColor(animalData.PrimaryColor, 0.82),
+			accentColor = animalData.GlowColor,
+			archetype = animalData.Archetype,
+			rarity = animalData.Rarity,
+		}
+		local petModel = StudModelFactory.BuildPetModel(animalData.Name, visualSpec)
+		model = petModel
+		anchorPart = petModel.PrimaryPart :: BasePart
+	end
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "AnimalInfo"
+	billboard.Adornee = anchorPart
+	billboard.Size = UDim2.fromOffset(175, 58)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 2.3, 0)
+	billboard.AlwaysOnTop = false
+	billboard.MaxDistance = 80
+
+	local label = Instance.new("TextLabel")
+	label.Name = "Details"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = rarityColor
+	label.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+	label.TextStrokeTransparency = 0
+	label.Text = string.format("[%s]\n%s\n+$%d/s", animalData.Rarity, animalData.Name, animalData.IncomePerSec)
+	label.Parent = billboard
+
+	billboard.Parent = anchorPart
+	return model
+end
+
+function StudModelFactory.BuildGuardMobModel(zone: number, zoneData: ZoneConfig.ZoneData): Model
+	local model = Instance.new("Model")
+	model.Name = string.format("Zone%d_Guard_%s", zone, zoneData.GuardMobName)
+
+	local bodyColor = zoneData.GuardMobColor
+	local darkColor = darkenColor(bodyColor, 0.62)
+	local eyeColor = Color3.fromRGB(255, 55, 55)
+
+	local root = makeFactoryPart(
+		model,
+		"Root",
+		Vector3.new(2.1, 2.6, 1.5),
+		CFrame.new(),
+		bodyColor,
+		Enum.Material.Plastic,
+		true,
+		nil,
+		0
+	)
+	model.PrimaryPart = root
+
+	makeFactoryPart(
+		model,
+		"Head",
+		Vector3.new(1.35, 1.2, 1.35),
+		CFrame.new(0, 1.9, -0.2),
+		darkColor,
+		Enum.Material.Plastic,
+		true,
+		nil,
+		0
+	)
+	makeFactoryPart(
+		model,
+		"LeftEye",
+		Vector3.new(0.24, 0.2, 0.14),
+		CFrame.new(-0.32, 1.98, -0.88),
+		eyeColor,
+		Enum.Material.Neon,
+		false,
+		nil,
+		0
+	)
+	makeFactoryPart(
+		model,
+		"RightEye",
+		Vector3.new(0.24, 0.2, 0.14),
+		CFrame.new(0.32, 1.98, -0.88),
+		eyeColor,
+		Enum.Material.Neon,
+		false,
+		nil,
+		0
+	)
+	makeFactoryPart(
+		model,
+		"LeftHorn",
+		Vector3.new(0.25, 0.72, 0.25),
+		CFrame.new(-0.48, 2.75, -0.2) * CFrame.Angles(0, 0, math.rad(18)),
+		eyeColor,
+		Enum.Material.Neon,
+		false,
+		nil,
+		0
+	)
+	makeFactoryPart(
+		model,
+		"RightHorn",
+		Vector3.new(0.25, 0.72, 0.25),
+		CFrame.new(0.48, 2.75, -0.2) * CFrame.Angles(0, 0, math.rad(-18)),
+		eyeColor,
+		Enum.Material.Neon,
+		false,
+		nil,
+		0
+	)
+
+	return model
+end
+
+function StudModelFactory.BuildPlayerTacticalGear(character: Model)
+	if character:FindFirstChild("TacticalGearFolder") then
+		return
+	end
+
+	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+	local rightLeg = character:FindFirstChild("RightUpperLeg") or character:FindFirstChild("Right Leg")
+	if not torso or not torso:IsA("BasePart") then
+		return
+	end
+
+	local gearFolder = Instance.new("Folder")
+	gearFolder.Name = "TacticalGearFolder"
+	gearFolder.Parent = character
+
+	local function attachPiece(parentPart: BasePart, name: string, size: Vector3, offset: CFrame, color: Color3)
+		local piece = Instance.new("Part")
+		piece.Name = name
+		piece.Size = size
+		piece.Color = color
+		piece.Material = Enum.Material.Plastic
+		piece.Anchored = false
+		piece.Massless = true
+		piece.CanCollide = false
+		piece.CanQuery = false
+		piece.CanTouch = false
+		piece.CastShadow = false
+		applyStudSurfaces(piece, true)
+		piece.CFrame = parentPart.CFrame * offset
+
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = parentPart
+		weld.Part1 = piece
+		weld.Parent = piece
+
+		piece.Parent = gearFolder
+	end
+
+	attachPiece(
+		torso,
+		"TacticalVest",
+		Vector3.new(2.08, 1.15, 1.14),
+		CFrame.new(0, 0.05, 0),
+		Color3.fromRGB(46, 52, 64)
+	)
+	attachPiece(
+		torso,
+		"VestChestPlate",
+		Vector3.new(1.35, 0.72, 0.16),
+		CFrame.new(0, 0.12, -0.58),
+		Color3.fromRGB(72, 82, 98)
+	)
+
+	if rightLeg and rightLeg:IsA("BasePart") then
+		attachPiece(
+			rightLeg,
+			"ThighHolster",
+			Vector3.new(0.32, 0.65, 0.48),
+			CFrame.new(0.48, 0.1, 0),
+			Color3.fromRGB(38, 42, 52)
+		)
+	end
 end
 
 return StudModelFactory

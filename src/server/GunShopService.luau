@@ -23,16 +23,22 @@ local function registerShop(shopInstance: Instance)
 
 	local promptTarget: Instance? = if shopInstance:IsA("BasePart")
 		then shopInstance
-		elseif shopInstance:IsA("Model") then shopInstance.PrimaryPart or shopInstance:FindFirstChildWhichIsA("BasePart")
+		elseif shopInstance:IsA("Model") then shopInstance.PrimaryPart or shopInstance:FindFirstChildWhichIsA(
+			"BasePart"
+		)
 		else nil
 	if not promptTarget then
 		return
 	end
 
-	local prompt = promptTarget:FindFirstChildOfClass("ProximityPrompt")
-	if not prompt then
-		prompt = Instance.new("ProximityPrompt")
-		prompt.Parent = promptTarget
+	local existingPrompt = promptTarget:FindFirstChildOfClass("ProximityPrompt")
+	local prompt: ProximityPrompt
+	if existingPrompt then
+		prompt = existingPrompt
+	else
+		local created = Instance.new("ProximityPrompt")
+		created.Parent = promptTarget
+		prompt = created
 	end
 
 	prompt.ActionText = "Open Gun Shop"
@@ -47,10 +53,10 @@ local function registerShop(shopInstance: Instance)
 end
 
 local function onBuyOrEquipGun(player: Player, gunId: unknown)
-	if type(gunId) ~= "string" then
+	if type(gunId) ~= "string" or not DataManager.IsLoaded(player) then
 		return
 	end
-	local gunData = GunConfig[gunId]
+	local gunData = GunConfig.GetGun(gunId)
 	if not gunData then
 		return
 	end
@@ -63,13 +69,8 @@ local function onBuyOrEquipGun(player: Player, gunId: unknown)
 		return
 	end
 
-	if DataManager.GetUnlockedZone(player) < gunData.RequiredZone then
-		Remotes.ZoneNotice:FireClient(player, string.format("Requires Zone %d!", gunData.RequiredZone))
-		return
-	end
-
 	if not DataManager.SpendCoins(player, gunData.CostCoins) then
-		Remotes.ZoneNotice:FireClient(player, string.format("Need %d Coins!", gunData.CostCoins))
+		Remotes.ZoneNotice:FireClient(player, string.format("Need $%d Coins!", gunData.CostCoins))
 		return
 	end
 

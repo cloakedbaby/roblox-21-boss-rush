@@ -80,11 +80,17 @@ function RevealColumnService.Init()
 			end
 
 			local player = Players:GetPlayerByUserId(receiptInfo.PlayerId)
-			if not player then
+			if not player or not DataManager.IsLoaded(player) then
 				return Enum.ProductPurchaseDecision.NotProcessedYet
 			end
 
-			grantRevealPass(player)
+			local granted = DataManager.GrantRevealPassWithReceipt(player, receiptInfo.PurchaseId)
+			if not granted then
+				return Enum.ProductPurchaseDecision.NotProcessedYet
+			end
+
+			Remotes.RevealBoss:FireClient(player, true)
+			Remotes.ZoneNotice:FireClient(player, "The Invisible Beast has been revealed!")
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end
 	end

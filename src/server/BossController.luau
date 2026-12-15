@@ -8,12 +8,17 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ZoneConfig = require(Shared:WaitForChild("Config"):WaitForChild("ZoneConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local AssetRegistry = require(Shared:WaitForChild("AssetRegistry"))
 local StudModelFactory = require(Shared:WaitForChild("StudModelFactory"))
 local DataManager = require(script.Parent:WaitForChild("DataManager"))
 
 local BOSS_SPAWN_TAG = "BossSpawn"
 local BOSS_TAG = "Boss"
 local AI_TICK_RATE = 0.2
+local HIBERNATE_SLEEP = 1.0
+local HIBERNATE_RANGE = 140
+local CREDIT_RANGE = 100
+local CREDIT_MIN_PCT = 0.15
 local PATROL_RADIUS = 12
 local PATROL_INTERVAL = 3.5
 
@@ -22,38 +27,119 @@ local BossController = {}
 local damageContributors: { [Model]: { [Player]: number } } = {}
 local activeSpawns: { [BasePart]: boolean } = {}
 
+local isShieldActiveFn: ((Player) -> boolean)? = nil
+local triggerRouletteFn: ((Player, number) -> ())? = nil
+
+function BossController.RegisterEggCarryHandlers(
+	shieldChecker: (Player) -> boolean,
+	rouletteTrigger: (Player, number) -> ()
+)
+	isShieldActiveFn = shieldChecker
+	triggerRouletteFn = rouletteTrigger
+end
+
+function BossController.ApplyPlayerDamage(player: Player, amount: number)
+	if amount <= 0 then
+		return
+	end
+	if isShieldActiveFn and isShieldActiveFn(player) then
+		return
+	end
+	local character = player.Character
+	if not character then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.Health > 0 then
+		humanoid:TakeDamage(amount)
+	end
+end
+
 local function buildBossRig(
 	spawnPart: BasePart,
 	zone: number,
 	zoneData: ZoneConfig.ZoneData
 ): (Model, Humanoid, BasePart, StudModelFactory.BossRigMetrics)
-	local model, humanoid, hrp, metrics = StudModelFactory.BuildBossModel(zone, zoneData)
+	local model: Model? = nil
+	local humanoid: Humanoid? = nil
+	local hrp: BasePart? = nil
+	local metrics: StudModelFactory.BossRigMetrics? = nil
+
+	local customKey = (zoneData :: any).ModelPreset or zoneData.BossName
+	local assetClone = if type(customKey) == "string"
+		then AssetRegistry.CloneBossAsset(customKey, 8 * (zoneData.Scale or 1.4))
+		else nil
+
+	if assetClone then
+		local assetHum = assetClone:FindFirstChildOfClass("Humanoid")
+		local assetRoot = assetClone:FindFirstChild("HumanoidRootPart") or assetClone.PrimaryPart
+		if assetHum and assetRoot and assetRoot:IsA("BasePart") then
+			for _, desc in ipairs(assetClone:GetDescendants()) do
+				if desc:IsA("BasePart") then
+					desc.Anchored = false
+					desc.CanQuery = true
+				end
+			end
+			assetHum.MaxHealth = zoneData.BossHP
+			assetHum.Health = zoneData.BossHP
+			assetHum.WalkSpeed = zoneData.BossSpeed
+			model = assetClone
+			humanoid = assetHum
+			hrp = assetRoot
+			local _, boxSize = assetClone:GetBoundingBox()
+			metrics = {
+				hipHeight = assetHum.HipHeight,
+				rootToFeet = boxSize.Y * 0.5,
+				headTopOffset = boxSize.Y * 0.5 + 1.5,
+				bodyHalfExtent = math.max(boxSize.X, boxSize.Z) * 0.5,
+			}
+		else
+			assetClone:Destroy()
+		end
+	end
+
+	if not model or not humanoid or not hrp or not metrics then
+		model, humanoid, hrp, metrics = StudModelFactory.BuildBossModel(zone, zoneData)
+	end
+
+	local finalModel = model :: Model
+	local finalHum = humanoid :: Humanoid
+	local finalHrp = hrp :: BasePart
+	local finalMetrics = metrics :: StudModelFactory.BossRigMetrics
+
 	local isInvisible = zoneData.IsInvisible == true
+	if isInvisible then
+		for _, desc in ipairs(finalModel:GetDescendants()) do
+			if desc:IsA("BasePart") then
+				desc.Transparency = 1
+			end
+		end
+	end
 
-	model:SetAttribute("Zone", zone)
-	model:SetAttribute("ZoneNumber", zone)
-	model:SetAttribute("IsInvisible", isInvisible)
-	model:SetAttribute("BossName", zoneData.BossName)
-	model:SetAttribute("HeadTopOffset", metrics.headTopOffset)
+	finalModel:SetAttribute("Zone", zone)
+	finalModel:SetAttribute("ZoneNumber", zone)
+	finalModel:SetAttribute("IsInvisible", isInvisible)
+	finalModel:SetAttribute("BossName", zoneData.BossName)
+	finalModel:SetAttribute("HeadTopOffset", finalMetrics.headTopOffset)
 
-	local spawnY = spawnPart.Position.Y + (spawnPart.Size.Y * 0.5) + metrics.rootToFeet
-	model:PivotTo(CFrame.new(spawnPart.Position.X, spawnY, spawnPart.Position.Z) * CFrame.Angles(0, math.pi, 0))
+	local spawnY = spawnPart.Position.Y + (spawnPart.Size.Y * 0.5) + finalMetrics.rootToFeet
+	finalModel:PivotTo(CFrame.new(spawnPart.Position.X, spawnY, spawnPart.Position.Z) * CFrame.Angles(0, math.pi, 0))
 
-	CollectionService:AddTag(model, BOSS_TAG)
-	model.Parent = workspace
+	CollectionService:AddTag(finalModel, BOSS_TAG)
+	finalModel.Parent = workspace
 
 	local ok, err = pcall(function()
-		hrp:SetNetworkOwner(nil)
+		finalHrp:SetNetworkOwner(nil)
 	end)
 	if not ok then
 		warn("[BossController] Failed to set server network owner on boss:", err)
 	end
 
 	if not isInvisible then
-		StudModelFactory.AttachBossHealthBar(model, zone, zoneData.BossName, humanoid, metrics.headTopOffset)
+		StudModelFactory.AttachBossHealthBar(finalModel, zone, zoneData.BossName, finalHum, finalMetrics.headTopOffset)
 	end
 
-	return model, humanoid, hrp, metrics
+	return finalModel, finalHum, finalHrp, finalMetrics
 end
 
 local function findNearestTarget(originPos: Vector3, aggroRange: number): (Player?, Humanoid?, BasePart?)
@@ -99,7 +185,7 @@ local function performTelegraphedSlam(
 	local ring: Part? = nil
 	if isInvisible then
 		for _, player in ipairs(Players:GetPlayers()) do
-			if DataManager.HasRevealPass(player) == true then
+			if DataManager.HasRevealPass(player) then
 				Remotes.BossSlamVfx:FireClient(player, groundPos, slamRadius, telegraphTime, startDiameter)
 			end
 		end
@@ -144,8 +230,8 @@ local function performTelegraphedSlam(
 			local pRoot = character:FindFirstChild("HumanoidRootPart")
 			if pHum and pHum.Health > 0 and pRoot and pRoot:IsA("BasePart") then
 				local flatOffset = Vector3.new(pRoot.Position.X - groundPos.X, 0, pRoot.Position.Z - groundPos.Z)
-				if flatOffset.Magnitude <= slamRadius and math.abs(pRoot.Position.Y - groundPos.Y) <= 10 then
-					pHum:TakeDamage(slamDamage)
+				if flatOffset.Magnitude <= slamRadius then
+					BossController.ApplyPlayerDamage(player, slamDamage)
 				end
 			end
 		end
@@ -168,24 +254,21 @@ local function spawnBossLoop(spawnPart: BasePart)
 		local model, humanoid, hrp, metrics = buildBossRig(spawnPart, zone, zoneData)
 		damageContributors[model] = {}
 
-		local isInvisible = zoneData.IsInvisible == true
 		local aggroRange = if type(zoneData.AggroRange) == "number" then zoneData.AggroRange else 65
 		local attackRange = if type(zoneData.AttackRange) == "number" then zoneData.AttackRange else 6
-		local maxVerticalDelta = math.max(12, metrics.rootToFeet + 6)
-		local effectiveAttackRange = math.max(attackRange, metrics.bodyHalfExtent + 4.5)
 		local attackCooldown = if type(zoneData.AttackCooldown) == "number" then zoneData.AttackCooldown else 1.4
-		local bossDamage = if type(zoneData.BossDamage) == "number" then zoneData.BossDamage else 10
+		local bossDamage = zoneData.BossDamage
 		local slamCooldown = if type(zoneData.SlamCooldown) == "number" then zoneData.SlamCooldown else 6.0
 		local slamRadius = if type(zoneData.SlamRadius) == "number" then zoneData.SlamRadius else 14
 		local slamDamage = if type(zoneData.SlamDamage) == "number" then zoneData.SlamDamage else 35
 		local slamTelegraphTime = if type(zoneData.SlamTelegraphTime) == "number"
 			then zoneData.SlamTelegraphTime
 			else 0.85
-		local rewardCoins = if type(zoneData.RewardCoins) == "number" then zoneData.RewardCoins else 50
-		local respawnTime = if type(zoneData.RespawnTime) == "number" then zoneData.RespawnTime else 8
+		local rewardCoins = zoneData.RewardCoins
+		local respawnTime = if type(zoneData.RespawnTime) == "number" then zoneData.RespawnTime else 45
+		local isInvisible = zoneData.IsInvisible == true
 
 		local isDead = false
-		local diedSignal = Instance.new("BindableEvent")
 
 		humanoid.Died:Connect(function()
 			if isDead then
@@ -193,43 +276,34 @@ local function spawnBossLoop(spawnPart: BasePart)
 			end
 			isDead = true
 
+			local minDmgThreshold = humanoid.MaxHealth * CREDIT_MIN_PCT
 			local contributors = damageContributors[model]
 			if contributors then
 				for player, totalDmg in pairs(contributors) do
-					if player.Parent and totalDmg > 0 then
-						local coinAttr = player:GetAttribute("BaseCoinMultiplier")
-						local baseCoinMult = if type(coinAttr) == "number" and coinAttr > 0 then coinAttr else 1.0
-						DataManager.AddCoins(player, math.floor(rewardCoins * baseCoinMult))
-						DataManager.UnlockZone(player, zone + 1)
+					if not player.Parent or totalDmg < minDmgThreshold then
+						continue
+					end
+					local character = player.Character
+					local pHum = if character then character:FindFirstChildOfClass("Humanoid") else nil
+					local pRoot = if character then character:FindFirstChild("HumanoidRootPart") else nil
+					if not pHum or pHum.Health <= 0 or not pRoot or not pRoot:IsA("BasePart") then
+						continue
+					end
+					if (pRoot.Position - hrp.Position).Magnitude > CREDIT_RANGE then
+						continue
+					end
+
+					local coinMultAttr = player:GetAttribute("BaseCoinMultiplier")
+					local coinMultiplier = if type(coinMultAttr) == "number" then coinMultAttr else 1.0
+					local finalCoins = math.max(1, math.round(rewardCoins * coinMultiplier))
+					DataManager.AddCoins(player, finalCoins)
+					DataManager.SetBestZone(player, zone + 1)
+
+					if triggerRouletteFn then
+						triggerRouletteFn(player, zone)
 					end
 				end
 			end
-
-			local head = model:FindFirstChild("Head")
-			if head then
-				local hpBar = head:FindFirstChild("BossHealthBar")
-				if hpBar then
-					hpBar:Destroy()
-				end
-			end
-			for _, desc in model:GetDescendants() do
-				if desc:IsA("ParticleEmitter") then
-					desc.Enabled = false
-					desc:Clear()
-				elseif desc:IsA("PointLight") then
-					desc.Enabled = false
-				end
-			end
-			hrp.Anchored = true
-			local groundY = hrp.Position.Y - metrics.rootToFeet
-			local _, yaw, _ = hrp.CFrame:ToEulerAnglesYXZ()
-			model:PivotTo(
-				CFrame.new(hrp.Position.X, groundY + (hrp.Size.Z * 0.5), hrp.Position.Z)
-					* CFrame.Angles(0, yaw, 0)
-					* CFrame.Angles(math.rad(-82), 0, 0)
-			)
-
-			diedSignal:Fire()
 		end)
 
 		local lastAttackTime = 0
@@ -237,19 +311,20 @@ local function spawnBossLoop(spawnPart: BasePart)
 		local nextPatrolTime = 0
 
 		while not isDead and model.Parent and spawnPart.Parent do
-			local now = os.clock()
-			local _, targetHum, targetRoot = findNearestTarget(hrp.Position, aggroRange)
+			local _, _, nearCheckRoot = findNearestTarget(hrp.Position, HIBERNATE_RANGE)
+			if not nearCheckRoot then
+				task.wait(HIBERNATE_SLEEP)
+				continue
+			end
 
-			if targetHum and targetRoot then
-				local flatDist = Vector3.new(
-					targetRoot.Position.X - hrp.Position.X,
-					0,
-					targetRoot.Position.Z - hrp.Position.Z
-				).Magnitude
-				local vertDist = math.abs(targetRoot.Position.Y - hrp.Position.Y)
+			local now = os.clock()
+			local targetPlayer, targetHum, targetRoot = findNearestTarget(hrp.Position, aggroRange)
+
+			if targetPlayer and targetHum and targetRoot then
+				local dist = (targetRoot.Position - hrp.Position).Magnitude
 				humanoid:MoveTo(targetRoot.Position)
 
-				if flatDist <= slamRadius and vertDist <= maxVerticalDelta and (now - lastSlamTime) >= slamCooldown then
+				if dist <= slamRadius and (now - lastSlamTime) >= slamCooldown then
 					lastSlamTime = now
 					performTelegraphedSlam(
 						model,
@@ -261,13 +336,9 @@ local function spawnBossLoop(spawnPart: BasePart)
 						metrics,
 						isInvisible
 					)
-				elseif
-					flatDist <= effectiveAttackRange
-					and vertDist <= maxVerticalDelta
-					and (now - lastAttackTime) >= attackCooldown
-				then
+				elseif dist <= attackRange and (now - lastAttackTime) >= attackCooldown then
 					lastAttackTime = now
-					targetHum:TakeDamage(bossDamage)
+					BossController.ApplyPlayerDamage(targetPlayer, bossDamage)
 				end
 			else
 				if now >= nextPatrolTime then
@@ -281,8 +352,7 @@ local function spawnBossLoop(spawnPart: BasePart)
 			task.wait(AI_TICK_RATE)
 		end
 
-		diedSignal:Destroy()
-		task.wait(1.2)
+		task.wait(2)
 		damageContributors[model] = nil
 		if model.Parent then
 			model:Destroy()
@@ -311,7 +381,33 @@ function BossController.RecordDamage(bossModel: Model, player: Player, amount: n
 	if not contributors then
 		return
 	end
-	contributors[player] = (contributors[player] or 0) + amount
+	local humanoid = bossModel:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+
+	local prevDmg = contributors[player] or 0
+	local maxPossible = math.max(0, humanoid.MaxHealth)
+	local newDmg = math.min(maxPossible, prevDmg + amount)
+	contributors[player] = newDmg
+
+	local zoneAttr = bossModel:GetAttribute("ZoneNumber")
+	local zone = if type(zoneAttr) == "number" then zoneAttr else 1
+	local isInvisible = bossModel:GetAttribute("IsInvisible") == true
+	if isInvisible and not DataManager.HasRevealPass(player) then
+		return
+	end
+
+	local hrp = bossModel.PrimaryPart
+	local pRoot = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") else nil
+	local inRange = false
+	if hrp and pRoot and pRoot:IsA("BasePart") then
+		inRange = (pRoot.Position - hrp.Position).Magnitude <= CREDIT_RANGE
+	end
+
+	local damagePct = if maxPossible > 0 then math.clamp(newDmg / maxPossible, 0, 1) else 0
+	local qualified = newDmg >= (maxPossible * CREDIT_MIN_PCT)
+	Remotes.BossCreditSync:FireClient(player, zone, damagePct, inRange, qualified)
 end
 
 function BossController.Init()

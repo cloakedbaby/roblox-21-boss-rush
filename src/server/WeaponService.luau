@@ -8,9 +8,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local CombatMath = require(Shared:WaitForChild("CombatMath"))
 local GunConfig = require(Shared:WaitForChild("Config"):WaitForChild("GunConfig"))
+local AssetRegistry = require(Shared:WaitForChild("AssetRegistry"))
+local StudModelFactory = require(Shared:WaitForChild("StudModelFactory"))
 
 local DataManager = require(script.Parent:WaitForChild("DataManager"))
 local BossController = require(script.Parent:WaitForChild("BossController"))
+local EggCarryService = require(script.Parent:WaitForChild("EggCarryService"))
 
 local STARTER_GUN_ID = "StarterPistol"
 local BOSS_TAG = "Boss"
@@ -50,7 +53,7 @@ local function getAmmo(state: PlayerWeaponState, gunId: string, magazineSize: nu
 end
 
 local function syncGunState(player: Player, gunId: string)
-	local gunData = GunConfig[gunId]
+	local gunData = GunConfig.GetGun(gunId)
 	if not gunData then
 		return
 	end
@@ -59,7 +62,7 @@ local function syncGunState(player: Player, gunId: string)
 	Remotes.GunState:FireClient(player, gunId, ammo, gunData.MagazineSize, state.isReloading)
 end
 
-local function getEquippedGun(player: Player): (Tool?, string?, any?)
+local function getEquippedGun(player: Player): (Tool?, string?, GunConfig.GunData?)
 	local character = player.Character
 	if not character then
 		return nil, nil, nil
@@ -72,62 +75,227 @@ local function getEquippedGun(player: Player): (Tool?, string?, any?)
 	if type(gunIdAttr) ~= "string" then
 		return nil, nil, nil
 	end
-	local gunData = GunConfig[gunIdAttr]
+	local gunData = GunConfig.GetGun(gunIdAttr)
 	if not gunData then
 		return nil, nil, nil
 	end
 	return tool, gunIdAttr, gunData
 end
 
-local function createGunTool(gunId: string, gunData: any): Tool
+local function addToolPart(
+	tool: Tool,
+	handle: BasePart,
+	name: string,
+	size: Vector3,
+	offset: CFrame,
+	color: Color3,
+	material: Enum.Material
+)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.Color = color
+	part.Material = material
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+	part.CFrame = handle.CFrame * offset
+	part.Parent = tool
+
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = handle
+	weld.Part1 = part
+	weld.Parent = handle
+end
+
+local function createGunTool(gunId: string, gunData: GunConfig.GunData): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = gunId
 	tool.RequiresHandle = true
 	tool.CanBeDropped = false
 	tool:SetAttribute("GunId", gunId)
 
-	local gunColor: Color3 = if typeof(gunData) == "table" and typeof(gunData.GunColor) == "Color3"
-		then gunData.GunColor
-		else Color3.fromRGB(45, 45, 52)
-	local barrelColor = gunColor:Lerp(Color3.fromRGB(255, 255, 255), 0.18)
+	local assetModel = AssetRegistry.CloneGunAsset(gunId)
+	if assetModel and assetModel.PrimaryPart then
+		local primary = assetModel.PrimaryPart
+		primary.Name = "Handle"
+		primary.Anchored = false
+		primary.CanCollide = false
+		primary.CanQuery = false
+		primary.CanTouch = false
+		primary.Massless = true
+		primary.Parent = tool
 
-	local lowerId = string.lower(gunId)
-	local lowerName = if typeof(gunData) == "table" and type(gunData.Name) == "string"
-		then string.lower(gunData.Name)
-		else ""
-	local isLongGun = string.find(lowerId, "carbine", 1, true) ~= nil
-		or string.find(lowerId, "railgun", 1, true) ~= nil
-		or string.find(lowerId, "rifle", 1, true) ~= nil
-		or string.find(lowerName, "carbine", 1, true) ~= nil
-		or string.find(lowerName, "railgun", 1, true) ~= nil
-		or string.find(lowerName, "rifle", 1, true) ~= nil
+		for _, desc in ipairs(assetModel:GetDescendants()) do
+			if desc:IsA("BasePart") and desc ~= primary then
+				desc.Anchored = false
+				desc.CanCollide = false
+				desc.CanQuery = false
+				desc.CanTouch = false
+				desc.Massless = true
+				desc.Parent = tool
 
-	local barrelLength = if isLongGun then 1.35 else 0.7
-	local barrelOffsetZ = if isLongGun then -1.05 else -0.75
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = primary
+				weld.Part1 = desc
+				weld.Parent = primary
+			end
+		end
+		assetModel:Destroy()
+		return tool
+	elseif assetModel then
+		assetModel:Destroy()
+	end
+
+	local bodyColor = gunData.BodyColor
+	local accentColor = gunData.AccentColor
+	local style = gunData.ModelStyle
 
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
-	handle.Size = Vector3.new(0.35, 0.75, 1.2)
-	handle.Color = gunColor
+	handle.Size = Vector3.new(0.32, 0.72, 0.42)
+	handle.Color = bodyColor
 	handle.Material = Enum.Material.SmoothPlastic
 	handle.CanCollide = false
+	handle.CanQuery = false
+	handle.CanTouch = false
 	handle.Massless = true
 	handle.Parent = tool
 
-	local barrel = Instance.new("Part")
-	barrel.Name = "Barrel"
-	barrel.Size = Vector3.new(0.25, 0.25, barrelLength)
-	barrel.Color = barrelColor
-	barrel.Material = Enum.Material.Metal
-	barrel.CanCollide = false
-	barrel.Massless = true
-	barrel.CFrame = handle.CFrame * CFrame.new(0, 0.2, barrelOffsetZ)
-	barrel.Parent = tool
-
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = handle
-	weld.Part1 = barrel
-	weld.Parent = handle
+	if style == "Pistol" then
+		addToolPart(
+			tool,
+			handle,
+			"Slide",
+			Vector3.new(0.3, 0.28, 1.05),
+			CFrame.new(0, 0.35, -0.3),
+			bodyColor,
+			Enum.Material.Metal
+		)
+		addToolPart(
+			tool,
+			handle,
+			"Accent",
+			Vector3.new(0.32, 0.1, 0.45),
+			CFrame.new(0, 0.35, -0.6),
+			accentColor,
+			Enum.Material.Neon
+		)
+	elseif style == "SMG" then
+		addToolPart(
+			tool,
+			handle,
+			"Receiver",
+			Vector3.new(0.36, 0.38, 1.35),
+			CFrame.new(0, 0.35, -0.35),
+			bodyColor,
+			Enum.Material.Metal
+		)
+		addToolPart(
+			tool,
+			handle,
+			"Mag",
+			Vector3.new(0.22, 0.7, 0.24),
+			CFrame.new(0, -0.1, -0.55),
+			accentColor,
+			Enum.Material.SmoothPlastic
+		)
+		addToolPart(
+			tool,
+			handle,
+			"Barrel",
+			Vector3.new(0.2, 0.2, 0.6),
+			CFrame.new(0, 0.36, -1.2),
+			accentColor,
+			Enum.Material.Neon
+		)
+	elseif style == "Shotgun" then
+		addToolPart(
+			tool,
+			handle,
+			"Receiver",
+			Vector3.new(0.38, 0.4, 1.5),
+			CFrame.new(0, 0.34, -0.35),
+			bodyColor,
+			Enum.Material.Metal
+		)
+		addToolPart(
+			tool,
+			handle,
+			"Stock",
+			Vector3.new(0.32, 0.42, 0.8),
+			CFrame.new(0, 0.22, 0.65),
+			bodyColor,
+			Enum.Material.WoodPlanks
+		)
+		addToolPart(
+			tool,
+			handle,
+			"Pump",
+			Vector3.new(0.34, 0.28, 0.75),
+			CFrame.new(0, 0.22, -1.1),
+			accentColor,
+			Enum.Material.SmoothPlastic
+		)
+	elseif style == "Railgun" or style == "Cannon" then
+		addToolPart(
+			tool,
+			handle,
+			"Chassis",
+			Vector3.new(0.46, 0.48, 1.9),
+			CFrame.new(0, 0.38, -0.55),
+			bodyColor,
+			Enum.Material.Metal
+		)
+		addToolPart(
+			tool,
+			handle,
+			"Core",
+			Vector3.new(0.5, 0.2, 1.3),
+			CFrame.new(0, 0.4, -0.8),
+			accentColor,
+			Enum.Material.Neon
+		)
+		addToolPart(
+			tool,
+			handle,
+			"Stock",
+			Vector3.new(0.36, 0.48, 0.85),
+			CFrame.new(0, 0.26, 0.65),
+			bodyColor,
+			Enum.Material.Metal
+		)
+	else
+		-- Default Rifle
+		addToolPart(
+			tool,
+			handle,
+			"Receiver",
+			Vector3.new(0.36, 0.4, 1.65),
+			CFrame.new(0, 0.36, -0.45),
+			bodyColor,
+			Enum.Material.Metal
+		)
+		addToolPart(
+			tool,
+			handle,
+			"Stock",
+			Vector3.new(0.3, 0.42, 0.75),
+			CFrame.new(0, 0.24, 0.6),
+			bodyColor,
+			Enum.Material.SmoothPlastic
+		)
+		addToolPart(
+			tool,
+			handle,
+			"Accent",
+			Vector3.new(0.38, 0.14, 0.9),
+			CFrame.new(0, 0.38, -0.85),
+			accentColor,
+			Enum.Material.Neon
+		)
+	end
 
 	return tool
 end
@@ -144,8 +312,8 @@ local function removeExistingGunTools(container: Instance?)
 end
 
 function WeaponService.EquipPlayerGun(player: Player, gunId: string)
-	local targetGunId = if GunConfig[gunId] then gunId else STARTER_GUN_ID
-	local gunData = GunConfig[targetGunId]
+	local targetGunId = if GunConfig.GetGun(gunId) then gunId else STARTER_GUN_ID
+	local gunData = GunConfig.GetGun(targetGunId)
 	if not gunData then
 		return
 	end
@@ -216,10 +384,7 @@ local function onGunFire(
 	end
 	local head = character:FindFirstChild("Head")
 	local root = character:FindFirstChild("HumanoidRootPart")
-	local refPart = if head and head:IsA("BasePart")
-		then head
-		elseif root and root:IsA("BasePart") then root
-		else nil
+	local refPart = if head and head:IsA("BasePart") then head elseif root and root:IsA("BasePart") then root else nil
 	if not refPart or (origin - refPart.Position).Magnitude > MAX_ORIGIN_DISTANCE then
 		return
 	end
@@ -245,14 +410,24 @@ local function onGunFire(
 		return
 	end
 
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	rayParams.FilterDescendantsInstances = { character }
+
+	local headToOrigin = origin - refPart.Position
+	if headToOrigin.Magnitude > 0.5 then
+		local losBlock = workspace:Raycast(refPart.Position, headToOrigin, rayParams)
+		if losBlock then
+			return
+		end
+	end
+
 	state.lastFireTime = now
 	ammo -= 1
 	state.ammoByGun[gunId] = ammo
 	syncGunState(player, gunId)
 
-	local rayParams = RaycastParams.new()
-	rayParams.FilterType = Enum.RaycastFilterType.Exclude
-	rayParams.FilterDescendantsInstances = { character }
+	EggCarryService.OnPlayerOffensiveAction(player)
 
 	local unitDir = direction.Unit
 	local rayResult = workspace:Raycast(origin, unitDir * gunData.Range, rayParams)
@@ -265,16 +440,12 @@ local function onGunFire(
 			local humanoid = bossModel:FindFirstChildOfClass("Humanoid")
 			if humanoid and humanoid.Health > 0 then
 				isHeadshot = rayResult.Instance.Name == "Head"
-				local petDamageMult = (player:GetAttribute("PetDamageMultiplier") :: number?) or 1.0
-				local dmg = CombatMath.calculateGunDamage(
-					gunData.Damage,
-					DataManager.GetPower(player),
-					isHeadshot,
-					gunData.HeadshotMultiplier,
-					petDamageMult
-				)
+				local animalMult = DataManager.GetBestAnimalDamageMultiplier(player)
+				local dmg =
+					CombatMath.calculateGunDamage(gunData.Damage, animalMult, isHeadshot, gunData.HeadshotMultiplier)
+				local appliedDmg = math.min(dmg, humanoid.Health)
 				humanoid:TakeDamage(dmg)
-				BossController.RecordDamage(bossModel, player, dmg)
+				BossController.RecordDamage(bossModel, player, appliedDmg)
 				Remotes.HitConfirm:FireClient(player, dmg, isHeadshot, humanoid.Health <= 0)
 			end
 		end
@@ -320,20 +491,25 @@ local function setupPlayer(player: Player)
 	getOrCreateState(player)
 
 	local deadline = os.clock() + 5
-	while player.Parent and player:GetAttribute("DataLoaded") ~= true and os.clock() < deadline do
+	while player.Parent and not DataManager.IsLoaded(player) and os.clock() < deadline do
 		task.wait(0.05)
 	end
 	if not player.Parent then
 		return
 	end
 
-	player.CharacterAdded:Connect(function()
+	player.CharacterAdded:Connect(function(character: Model)
 		local state = getOrCreateState(player)
 		state.isReloading = false
 		state.reloadToken += 1
+		task.defer(StudModelFactory.BuildPlayerTacticalGear, character)
 		local currentGun = DataManager.GetEquippedGun(player)
 		task.defer(WeaponService.EquipPlayerGun, player, currentGun)
 	end)
+
+	if player.Character then
+		task.defer(StudModelFactory.BuildPlayerTacticalGear, player.Character)
+	end
 
 	local equippedGun = DataManager.GetEquippedGun(player)
 	WeaponService.EquipPlayerGun(player, equippedGun)

@@ -2,7 +2,6 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -20,24 +19,14 @@ local COLOR_SLIDE = Color3.fromRGB(255, 190, 70)
 local COLOR_RELOAD = Color3.fromRGB(255, 110, 90)
 local COLOR_HIT_BODY = Color3.fromRGB(255, 255, 255)
 local COLOR_HIT_HEADSHOT = Color3.fromRGB(255, 205, 50)
+local COLOR_QUALIFIED = Color3.fromRGB(85, 235, 130)
+local COLOR_WARN = Color3.fromRGB(255, 145, 70)
 
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "MythHud"
 screenGui.ResetOnSpawn = false
 screenGui.IgnoreGuiInset = true
 screenGui.Parent = playerGui
-
-task.spawn(function()
-	for attempt = 1, 5 do
-		local ok = pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Backpack, false)
-		if ok then
-			break
-		end
-		if attempt < 5 then
-			task.wait(0.2)
-		end
-	end
-end)
 
 -- Bottom-left: Movement & Dash HUD
 local moveFrame = Instance.new("Frame")
@@ -71,7 +60,7 @@ stateLabel.Name = "StateLabel"
 stateLabel.BackgroundTransparency = 1
 stateLabel.Position = UDim2.fromOffset(12, 34)
 stateLabel.Size = UDim2.new(1, -24, 0, 20)
-stateLabel.Font = Enum.Font.GothamSemibold
+stateLabel.Font = Enum.Font.GothamMedium
 stateLabel.TextSize = 13
 stateLabel.TextColor3 = COLOR_MUTED
 stateLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -99,7 +88,7 @@ gunNameLabel.Name = "GunNameLabel"
 gunNameLabel.BackgroundTransparency = 1
 gunNameLabel.Position = UDim2.fromOffset(12, 8)
 gunNameLabel.Size = UDim2.new(1, -24, 0, 20)
-gunNameLabel.Font = Enum.Font.GothamSemibold
+gunNameLabel.Font = Enum.Font.GothamMedium
 gunNameLabel.TextSize = 14
 gunNameLabel.TextColor3 = COLOR_MUTED
 gunNameLabel.TextXAlignment = Enum.TextXAlignment.Right
@@ -130,6 +119,37 @@ reloadLabel.TextXAlignment = Enum.TextXAlignment.Right
 reloadLabel.Text = "RELOADING..."
 reloadLabel.Visible = false
 reloadLabel.Parent = gunFrame
+
+-- Boss Credit Qualification Indicator (top-center below NoticeBanner)
+local creditFrame = Instance.new("Frame")
+creditFrame.Name = "BossCreditPanel"
+creditFrame.AnchorPoint = Vector2.new(0.5, 0)
+creditFrame.Position = UDim2.new(0.5, 0, 0, 122)
+creditFrame.Size = UDim2.fromOffset(290, 34)
+creditFrame.BackgroundColor3 = COLOR_BG
+creditFrame.BackgroundTransparency = 0.22
+creditFrame.BorderSizePixel = 0
+creditFrame.Visible = false
+creditFrame.Parent = screenGui
+
+local creditCorner = Instance.new("UICorner")
+creditCorner.CornerRadius = UDim.new(0, 8)
+creditCorner.Parent = creditFrame
+
+local creditStroke = Instance.new("UIStroke")
+creditStroke.Thickness = 1.2
+creditStroke.Color = COLOR_ACCENT
+creditStroke.Parent = creditFrame
+
+local creditLabel = Instance.new("TextLabel")
+creditLabel.Name = "CreditText"
+creditLabel.BackgroundTransparency = 1
+creditLabel.Size = UDim2.fromScale(1, 1)
+creditLabel.Font = Enum.Font.GothamBold
+creditLabel.TextSize = 13
+creditLabel.TextColor3 = COLOR_TEXT
+creditLabel.Text = "Boss Damage: 0% / 15%"
+creditLabel.Parent = creditFrame
 
 -- Center: Minimal Crosshair + Hitmarker
 local centerContainer = Instance.new("Frame")
@@ -236,7 +256,7 @@ local function updateWeaponHud()
 	end
 
 	gunFrame.Visible = true
-	local gun = GunConfig[gunId]
+	local gun = GunConfig.GetGun(gunId)
 	gunNameLabel.Text = if gun and gun.Name then gun.Name else gunId
 
 	local ammoAttr = localPlayer:GetAttribute("GunAmmo")
@@ -248,6 +268,41 @@ local function updateWeaponHud()
 	local reloading = localPlayer:GetAttribute("GunReloading") == true
 	reloadLabel.Visible = reloading
 end
+
+local creditToken = 0
+Remotes.BossCreditSync.OnClientEvent:Connect(
+	function(zone: number, damagePct: number, inRange: boolean, qualified: boolean)
+		if zone == 21 and localPlayer:GetAttribute("HasRevealPass") ~= true then
+			creditFrame.Visible = false
+			return
+		end
+
+		creditToken += 1
+		local myToken = creditToken
+		local pct = math.clamp(math.floor(damagePct * 100 + 0.5), 0, 100)
+
+		if not inRange then
+			creditLabel.Text = `Zone {zone} Boss: {pct}% — Move Closer!`
+			creditLabel.TextColor3 = COLOR_WARN
+			creditStroke.Color = COLOR_WARN
+		elseif qualified then
+			creditLabel.Text = `Zone {zone} Boss: {pct}% / 15% ✓ QUALIFIED`
+			creditLabel.TextColor3 = COLOR_QUALIFIED
+			creditStroke.Color = COLOR_QUALIFIED
+		else
+			creditLabel.Text = `Zone {zone} Boss: {pct}% / 15%`
+			creditLabel.TextColor3 = COLOR_TEXT
+			creditStroke.Color = COLOR_ACCENT
+		end
+
+		creditFrame.Visible = true
+		task.delay(4.0, function()
+			if creditToken == myToken then
+				creditFrame.Visible = false
+			end
+		end)
+	end
+)
 
 localPlayer:GetAttributeChangedSignal("DashCharges"):Connect(updateMovementHud)
 localPlayer:GetAttributeChangedSignal("MaxDashCharges"):Connect(updateMovementHud)

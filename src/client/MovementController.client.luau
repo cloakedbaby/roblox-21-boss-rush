@@ -1,20 +1,22 @@
 --!strict
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
-local localPlayer = Players.LocalPlayer
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CombatMath = require(Shared:WaitForChild("CombatMath") :: any)
 
-local BASE_WALK_SPEED = 16
-local SPRINT_WALK_SPEED = 26
+local localPlayer = Players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui") :: PlayerGui
+
 local BASE_FOV = 70
 local SPRINT_FOV = 80
 
 local SLIDE_DURATION = 0.65
-local SLIDE_START_SPEED = 46
-local SLIDE_END_SPEED = 22
 local SLIDE_COOLDOWN = 0.35
 local SLIDE_CAMERA_OFFSET = Vector3.new(0, -1.5, 0)
 local SLIDE_ROLL_DEGREES = 3.5
@@ -25,7 +27,9 @@ local SLIDE_JUMP_MIN_SPEED = 32
 local MAX_DASH_CHARGES = 2
 local DASH_RECHARGE_TIME = 1.8
 local DASH_DURATION = 0.18
-local DASH_SPEED = 68
+
+local TREADMILL_IDLE_GRACE = 0.75
+local TREADMILL_DRIFT_FACTOR = 0.4
 
 local FOV_TWEEN_INFO = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
@@ -34,6 +38,44 @@ localPlayer:SetAttribute("DashCharges", MAX_DASH_CHARGES)
 localPlayer:SetAttribute("MaxDashCharges", MAX_DASH_CHARGES)
 localPlayer:SetAttribute("IsSprinting", false)
 localPlayer:SetAttribute("IsSliding", false)
+
+-- Contextual Treadmill Prompt UI
+local promptGui = Instance.new("ScreenGui")
+promptGui.Name = "TreadmillPromptGui"
+promptGui.ResetOnSpawn = false
+promptGui.IgnoreGuiInset = true
+promptGui.Parent = playerGui
+
+local treadmillPromptFrame = Instance.new("Frame")
+treadmillPromptFrame.Name = "TreadmillPrompt"
+treadmillPromptFrame.AnchorPoint = Vector2.new(0.5, 1)
+treadmillPromptFrame.Position = UDim2.new(0.5, 0, 1, -130)
+treadmillPromptFrame.Size = UDim2.fromOffset(330, 36)
+treadmillPromptFrame.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+treadmillPromptFrame.BackgroundTransparency = 0.18
+treadmillPromptFrame.BorderSizePixel = 0
+treadmillPromptFrame.Visible = false
+treadmillPromptFrame.Parent = promptGui
+
+local promptCorner = Instance.new("UICorner")
+promptCorner.CornerRadius = UDim.new(0, 8)
+promptCorner.Parent = treadmillPromptFrame
+
+local promptStroke = Instance.new("UIStroke")
+promptStroke.Thickness = 1.3
+promptStroke.Color = Color3.fromRGB(70, 225, 255)
+promptStroke.Transparency = 0.25
+promptStroke.Parent = treadmillPromptFrame
+
+local promptLabel = Instance.new("TextLabel")
+promptLabel.Name = "PromptText"
+promptLabel.BackgroundTransparency = 1
+promptLabel.Size = UDim2.fromScale(1, 1)
+promptLabel.Font = Enum.Font.GothamBold
+promptLabel.TextSize = 13
+promptLabel.TextColor3 = Color3.fromRGB(240, 244, 248)
+promptLabel.Text = "Hold Forward to Run! (+Speed & +Coins)"
+promptLabel.Parent = treadmillPromptFrame
 
 local dashCharges = MAX_DASH_CHARGES
 local dashRechargeElapsed = 0
@@ -45,6 +87,8 @@ local isDashing = false
 
 local slideElapsed = 0
 local lastSlideEndTime = 0
+local slideStartSpeed = 46
+local slideEndSpeed = 22
 local slideDirection = Vector3.zero
 local currentSlideRoll = 0
 
@@ -54,6 +98,8 @@ local slideJumpVelocity = Vector3.zero
 local dashTimer = 0
 local dashVelocity = Vector3.zero
 
+local treadmillIdleElapsed = 0
+
 local currentCharacter: Model? = nil
 local currentHumanoid: Humanoid? = nil
 local currentRootPart: BasePart? = nil
@@ -61,6 +107,30 @@ local movementAttachment: Attachment? = nil
 local movementVelocity: LinearVelocity? = nil
 local activeFovTween: Tween? = nil
 local characterConnections: { RBXScriptConnection } = {}
+
+local function getSpeedStat(): number
+	local val = localPlayer:GetAttribute("Speed")
+	if typeof(val) == "number" and val == val then
+		return math.max(0, val)
+	end
+	return 0
+end
+
+local function getWalkSpeed(): number
+	return CombatMath.getWalkSpeedFromStat(getSpeedStat())
+end
+
+local function getSprintSpeed(): number
+	return CombatMath.getSprintSpeedFromStat(getSpeedStat())
+end
+
+local function getSlideStartSpeed(): number
+	return CombatMath.getSlideStartSpeedFromStat(getSpeedStat())
+end
+
+local function getDashSpeed(): number
+	return CombatMath.getDashSpeedFromStat(getSpeedStat())
+end
 
 local function setFov(targetFov: number)
 	local camera = workspace.CurrentCamera
@@ -165,12 +235,27 @@ local function getHorizontalMoveDirection(): Vector3
 	return Vector3.zero
 end
 
-local function getPetSpeedMultiplier(): number
-	local mult = localPlayer:GetAttribute("PetSpeedMultiplier")
-	if typeof(mult) == "number" and mult > 0 then
-		return mult
+local function findOwnTreadmillUnderfoot(rootPos: Vector3): BasePart?
+	local myPlot = localPlayer:GetAttribute("PlotIndex")
+	if typeof(myPlot) ~= "number" then
+		return nil
 	end
-	return 1.0
+
+	for _, inst in CollectionService:GetTagged("Treadmill") do
+		if inst:IsA("BasePart") and inst:GetAttribute("PlotIndex") == myPlot then
+			local localPos = inst.CFrame:PointToObjectSpace(rootPos)
+			local half = inst.Size * 0.5
+			if
+				math.abs(localPos.X) <= half.X + 0.75
+				and math.abs(localPos.Z) <= half.Z + 0.75
+				and localPos.Y >= -1.0
+				and localPos.Y <= half.Y + 6.5
+			then
+				return inst
+			end
+		end
+	end
+	return nil
 end
 
 local function updateSprintState()
@@ -193,8 +278,7 @@ local function updateSprintState()
 	end
 
 	if not isSliding and not isDashing then
-		local baseSpeed = if isSprinting then SPRINT_WALK_SPEED else BASE_WALK_SPEED
-		humanoid.WalkSpeed = baseSpeed * getPetSpeedMultiplier()
+		humanoid.WalkSpeed = if isSprinting then getSprintSpeed() else getWalkSpeed()
 	end
 end
 
@@ -209,13 +293,12 @@ local function endSlide(preserveMomentum: boolean)
 	local humanoid = currentHumanoid
 	if humanoid then
 		humanoid.CameraOffset = Vector3.zero
-		local baseSpeed = if isShiftHeld then SPRINT_WALK_SPEED else BASE_WALK_SPEED
-		humanoid.WalkSpeed = baseSpeed * getPetSpeedMultiplier()
+		humanoid.WalkSpeed = if isShiftHeld then getSprintSpeed() else getWalkSpeed()
 	end
 
 	if preserveMomentum then
 		local progress = math.clamp(slideElapsed / SLIDE_DURATION, 0, 1)
-		local currentSpeed = SLIDE_START_SPEED + (SLIDE_END_SPEED - SLIDE_START_SPEED) * progress
+		local currentSpeed = slideStartSpeed + (slideEndSpeed - slideStartSpeed) * progress
 		local boostSpeed = math.max(currentSpeed, SLIDE_JUMP_MIN_SPEED)
 		slideJumpTimer = SLIDE_JUMP_BOOST_DURATION
 		slideJumpVelocity = slideDirection * boostSpeed
@@ -249,6 +332,8 @@ local function startSlide()
 	end
 
 	slideDirection = flatMove.Unit
+	slideStartSpeed = getSlideStartSpeed()
+	slideEndSpeed = math.max(22, math.floor(slideStartSpeed * 0.48))
 	slideElapsed = 0
 	isSliding = true
 	slideJumpTimer = 0
@@ -262,7 +347,7 @@ local function startSlide()
 
 	local lv = ensureVelocityConstraint()
 	if lv then
-		lv.VectorVelocity = slideDirection * SLIDE_START_SPEED
+		lv.VectorVelocity = slideDirection * slideStartSpeed
 		lv.Enabled = true
 	end
 end
@@ -270,7 +355,7 @@ end
 local function dashDirectionInit(dir: Vector3)
 	isDashing = true
 	dashTimer = DASH_DURATION
-	dashVelocity = Vector3.new(dir.X, 0, dir.Z).Unit * DASH_SPEED
+	dashVelocity = Vector3.new(dir.X, 0, dir.Z).Unit * getDashSpeed()
 
 	local lv = ensureVelocityConstraint()
 	if lv then
@@ -321,6 +406,8 @@ local function onCharacterAdded(character: Model)
 	isSprinting = false
 	slideJumpTimer = 0
 	currentSlideRoll = 0
+	treadmillIdleElapsed = 0
+	treadmillPromptFrame.Visible = false
 	localPlayer:SetAttribute("IsSprinting", false)
 	localPlayer:SetAttribute("IsSliding", false)
 
@@ -330,24 +417,32 @@ local function onCharacterAdded(character: Model)
 	currentCharacter = character
 	currentHumanoid = humanoid
 	currentRootPart = rootPart
-	humanoid.WalkSpeed = BASE_WALK_SPEED * getPetSpeedMultiplier()
+	humanoid.WalkSpeed = getWalkSpeed()
 	setFov(BASE_FOV)
 
-	table.insert(characterConnections, humanoid.Jumping:Connect(function(active: boolean)
-		if active and isSliding then
-			endSlide(true)
-		end
-	end))
+	table.insert(
+		characterConnections,
+		humanoid.Jumping:Connect(function(active: boolean)
+			if active and isSliding then
+				endSlide(true)
+			end
+		end)
+	)
 
-	table.insert(characterConnections, humanoid.Died:Connect(function()
-		endSlide(false)
-		isDashing = false
-		isSprinting = false
-		localPlayer:SetAttribute("IsSprinting", false)
-		localPlayer:SetAttribute("IsSliding", false)
-		destroyVelocityConstraint()
-		setFov(BASE_FOV)
-	end))
+	table.insert(
+		characterConnections,
+		humanoid.Died:Connect(function()
+			endSlide(false)
+			isDashing = false
+			isSprinting = false
+			treadmillIdleElapsed = 0
+			treadmillPromptFrame.Visible = false
+			localPlayer:SetAttribute("IsSprinting", false)
+			localPlayer:SetAttribute("IsSliding", false)
+			destroyVelocityConstraint()
+			setFov(BASE_FOV)
+		end)
+	)
 end
 
 local function onCharacterRemoving()
@@ -356,6 +451,8 @@ local function onCharacterRemoving()
 	isSprinting = false
 	slideJumpTimer = 0
 	currentSlideRoll = 0
+	treadmillIdleElapsed = 0
+	treadmillPromptFrame.Visible = false
 	localPlayer:SetAttribute("IsSprinting", false)
 	localPlayer:SetAttribute("IsSliding", false)
 	clearConnections()
@@ -407,14 +504,18 @@ RunService.RenderStepped:Connect(function(dt: number)
 	local humanoid = currentHumanoid
 	local rootPart = currentRootPart
 	if not humanoid or not rootPart or not currentCharacter or humanoid.Health <= 0 then
+		treadmillPromptFrame.Visible = false
 		return
 	end
 
 	updateSprintState()
 
 	local lv = movementVelocity
+	local applyingBeltDrift = false
 
 	if isDashing then
+		treadmillIdleElapsed = 0
+		treadmillPromptFrame.Visible = false
 		dashTimer -= dt
 		if dashTimer <= 0 then
 			isDashing = false
@@ -426,9 +527,11 @@ RunService.RenderStepped:Connect(function(dt: number)
 			lv.Enabled = true
 		end
 	elseif isSliding then
+		treadmillIdleElapsed = 0
+		treadmillPromptFrame.Visible = false
 		slideElapsed += dt
 		local alpha = math.clamp(slideElapsed / SLIDE_DURATION, 0, 1)
-		local speed = SLIDE_START_SPEED + (SLIDE_END_SPEED - SLIDE_START_SPEED) * alpha
+		local speed = slideStartSpeed + (slideEndSpeed - slideStartSpeed) * alpha
 
 		if lv then
 			lv.VectorVelocity = slideDirection * speed
@@ -440,6 +543,8 @@ RunService.RenderStepped:Connect(function(dt: number)
 			endSlide(false)
 		end
 	elseif slideJumpTimer > 0 then
+		treadmillIdleElapsed = 0
+		treadmillPromptFrame.Visible = false
 		slideJumpTimer -= dt
 		if humanoid.FloorMaterial ~= Enum.Material.Air or slideJumpTimer <= 0 then
 			slideJumpTimer = 0
@@ -456,7 +561,32 @@ RunService.RenderStepped:Connect(function(dt: number)
 		else
 			humanoid.CameraOffset = Vector3.zero
 		end
-		if lv and lv.Enabled then
+
+		local treadmill = findOwnTreadmillUnderfoot(rootPart.Position)
+		if treadmill and humanoid.MoveDirection.Magnitude <= 0.1 then
+			treadmillPromptFrame.Visible = true
+			treadmillIdleElapsed += dt
+			if treadmillIdleElapsed >= TREADMILL_IDLE_GRACE then
+				local driftLv = ensureVelocityConstraint()
+				if driftLv then
+					local backDir = -treadmill.CFrame.LookVector
+					local flatBack = Vector3.new(backDir.X, 0, backDir.Z)
+					if flatBack.Magnitude > 0.001 then
+						flatBack = flatBack.Unit
+					else
+						flatBack = Vector3.new(0, 0, 1)
+					end
+					driftLv.VectorVelocity = flatBack * (getWalkSpeed() * TREADMILL_DRIFT_FACTOR)
+					driftLv.Enabled = true
+					applyingBeltDrift = true
+				end
+			end
+		else
+			treadmillIdleElapsed = 0
+			treadmillPromptFrame.Visible = false
+		end
+
+		if not applyingBeltDrift and lv and lv.Enabled then
 			lv.Enabled = false
 		end
 	end

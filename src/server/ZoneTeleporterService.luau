@@ -7,9 +7,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local DataManager = require(script.Parent:WaitForChild("DataManager"))
+local BasePlotService = require(script.Parent:WaitForChild("BasePlotService"))
+local EggCarryService = require(script.Parent:WaitForChild("EggCarryService"))
 
 local BOSS_SPAWN_TAG = "BossSpawn"
-local ZONE_GATE_TAG = "ZoneGate"
+local SPEED_SIGN_TAG = "SpeedSign"
 local TELEPORT_COOLDOWN = 1.5
 local MIN_ZONE = 0
 local MAX_ZONE = 21
@@ -56,52 +58,34 @@ local function findTaggedBoundsByZone(tag: string, targetZone: number): (CFrame?
 	return nil, nil
 end
 
-local function resolveStarterBaseCFrame(): CFrame
-	local spawnLoc = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
-	if spawnLoc then
-		return spawnLoc.CFrame * CFrame.new(0, (spawnLoc.Size.Y * 0.5) + 3.5, 0)
-	end
-
-	for _, tag in ipairs({ "BaseUpgradePad", "GunShop", "Treadmill" }) do
-		for _, instance in ipairs(CollectionService:GetTagged(tag)) do
-			local cf, size = getInstanceBounds(instance)
-			if cf and size then
-				return cf * CFrame.new(0, (size.Y * 0.5) + 3.5, 0)
-			end
-		end
-	end
-
-	return CFrame.new(0, 6, 0)
-end
-
-local function resolveDestinationCFrame(targetZone: number): CFrame?
+local function resolveDestinationCFrame(player: Player, targetZone: number): CFrame?
 	if targetZone == 0 then
-		return resolveStarterBaseCFrame()
+		return BasePlotService.GetPlotSpawnCFrame(player)
 	end
 
-	local gateCF, gateSize = findTaggedBoundsByZone(ZONE_GATE_TAG, targetZone)
-	if gateCF and gateSize then
-		return gateCF * CFrame.new(0, -(gateSize.Y * 0.5) + 3.5, -8)
+	local signCF = findTaggedBoundsByZone(SPEED_SIGN_TAG, targetZone)
+	if signCF then
+		return CFrame.new(0, signCF.Position.Y, signCF.Position.Z - 4)
 	end
 
 	local spawnCF, spawnSize = findTaggedBoundsByZone(BOSS_SPAWN_TAG, targetZone)
 	if spawnCF and spawnSize then
-		return spawnCF * CFrame.new(0, (spawnSize.Y * 0.5) + 3.5, 16)
+		return spawnCF * CFrame.new(0, (spawnSize.Y * 0.5) + 3.5, 22)
 	end
 
 	return nil
 end
 
 local function onTeleportToZone(player: Player, rawZone: unknown)
-	if
-		type(rawZone) ~= "number"
-		or rawZone < MIN_ZONE
-		or rawZone > MAX_ZONE
-		or math.floor(rawZone) ~= rawZone
-	then
+	if type(rawZone) ~= "number" or rawZone < MIN_ZONE or rawZone > MAX_ZONE or math.floor(rawZone) ~= rawZone then
 		return
 	end
-	if player:GetAttribute("DataLoaded") ~= true then
+	if not DataManager.IsLoaded(player) then
+		return
+	end
+
+	if EggCarryService.IsCarryingEgg(player) then
+		Remotes.ZoneNotice:FireClient(player, "Cannot teleport while carrying an Egg! Run back to your Base.")
 		return
 	end
 
@@ -112,7 +96,7 @@ local function onTeleportToZone(player: Player, rawZone: unknown)
 	end
 
 	local targetZone = rawZone
-	if targetZone >= 1 and DataManager.GetUnlockedZone(player) < targetZone then
+	if targetZone >= 1 and DataManager.GetBestZone(player) < targetZone then
 		Remotes.ZoneNotice:FireClient(
 			player,
 			string.format("Zone %d Locked! Defeat Zone %d Boss first.", targetZone, math.max(1, targetZone - 1))
@@ -130,7 +114,7 @@ local function onTeleportToZone(player: Player, rawZone: unknown)
 		return
 	end
 
-	local destination = resolveDestinationCFrame(targetZone)
+	local destination = resolveDestinationCFrame(player, targetZone)
 	if not destination then
 		Remotes.ZoneNotice:FireClient(player, string.format("Zone %d destination unavailable.", targetZone))
 		return

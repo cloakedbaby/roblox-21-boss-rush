@@ -17,21 +17,22 @@ Defined in `default.project.json`:
 
 1. **Strict Type Checking**: Every `.luau` file MUST begin with `--!strict`.
 2. **Server Entry & Module Pattern**:
-   - `src/server/` contains `ModuleScript`s (`WorldBootstrapService.luau`, `DataManager.luau`, `TreadmillService.luau`, `BossController.luau`, `WeaponService.luau`, `ZoneGateService.luau`, `EggService.luau`, `RevealColumnService.luau`, `GunShopService.luau`, `BaseUpgradeService.luau`, `ZoneTeleporterService.luau`) exposing a `.Init()` function.
-   - `src/server/Main.server.luau` is the **only** server `Script` and initializes all 11 services in dependency order:
+   - `src/server/` contains `ModuleScript`s (`WorldBootstrapService.luau`, `DataManager.luau`, `BasePlotService.luau`, `TreadmillService.luau`, `BossController.luau`, `GuardMobService.luau`, `EggCarryService.luau`, `WeaponService.luau`, `RevealColumnService.luau`, `GunShopService.luau`, `BaseUpgradeService.luau`, `ZoneTeleporterService.luau`) exposing a `.Init()` function. *(Note: `ZoneGateService` and `EggService` are retired.)*
+   - `src/server/Main.server.luau` is the **only** server `Script` and initializes all 12 services in dependency order:
      1. `WorldBootstrapService.Init()`
      2. `DataManager.Init()`
-     3. `TreadmillService.Init()`
-     4. `BossController.Init()`
-     5. `WeaponService.Init()`
-     6. `ZoneGateService.Init()`
-     7. `EggService.Init()`
-     8. `RevealColumnService.Init()`
-     9. `GunShopService.Init()`
-     10. `BaseUpgradeService.Init()`
-     11. `ZoneTeleporterService.Init()`
+     3. `BasePlotService.Init()`
+     4. `TreadmillService.Init()`
+     5. `BossController.Init()`
+     6. `GuardMobService.Init()`
+     7. `EggCarryService.Init()`
+     8. `WeaponService.Init()`
+     9. `RevealColumnService.Init()`
+     10. `GunShopService.Init()`
+     11. `BaseUpgradeService.Init()`
+     12. `ZoneTeleporterService.Init()`
 3. **Server Authority**:
-   - All currency (`Coins`), training (`Power`), `UnlockedZone` progression, `BaseLevel` upgrades/max-health scaling, zone teleportation validation, damage calculation (`CombatMath`), boss HP/rewards, and Robux receipt validation run on the server.
+   - All currency (`Coins`), training (`Speed`), `BestZone` progression, `BaseLevel` upgrades (`1..3`: Lv.1 = 5 animals, Lv.2 = 15 animals, Lv.3 = Unlimited + Vault) and max-health scaling, zone teleportation validation, damage calculation (`CombatMath`), boss HP/rewards, and Robux receipt validation run on the server.
    - Client scripts never mutate `leaderstats` or boss health directly.
 4. **Data-Driven Design**:
    - Bosses, guns, eggs, treadmills, and base upgrades are configured in `src/shared/Config/` (`ZoneConfig.luau`, `GunConfig.luau`, `EggConfig.luau`, `TreadmillConfig.luau`, `BaseUpgradeConfig.luau`).
@@ -46,38 +47,49 @@ Defined in `default.project.json`:
 
 | `CollectionService` Tag | Target Instance | Attributes | Handled By |
 |---|---|---|---|
-| `"Treadmill"` | `BasePart` | `Tier: number` (1, 2, 3...) | `TreadmillService`, `WorldDecoratorClient` |
-| `"BossSpawn"` | `BasePart` | `ZoneNumber: number` or `Zone: number` (1..21, default `1`) | `BossController`, `ZoneTeleporterService` |
+| `"Treadmill"` | `BasePart` | `PlotIndex: number` | `TreadmillService`, `BasePlotService`, `WorldDecoratorClient` |
+| `"TreadmillUpgradeSign"` | `BasePart` / `Model` | `PlotIndex: number` | `TreadmillService`, `BasePlotService`, `WorldDecoratorClient` |
+| `"BaseUpgradePad"` | `BasePart` / `Model` | `PlotIndex: number` | `BaseUpgradeService`, `BasePlotService`, `WorldDecoratorClient` |
+| `"CashCollectPad"` | `BasePart` / `Model` | `PlotIndex: number` | `BasePlotService`, `WorldDecoratorClient` |
+| `"EggIncubatorPad"` | `BasePart` / `Model` | `PlotIndex: number`, `EggSlot: number` | `EggCarryService`, `BasePlotService`, `WorldDecoratorClient` |
+| `"AnimalPedestal"` | `BasePart` / `Model` | `PlotIndex: number`, `PedestalSlot: number` | `BasePlotService`, `WorldDecoratorClient` |
+| `"BaseFence"` | `BasePart` / `Model` | `PlotIndex: number` | `BasePlotService`, `WorldDecoratorClient` |
+| `"SpeedSign"` | `BasePart` / `Model` | `ZoneNumber: number` | `ZoneTeleporterService`, `WorldDecoratorClient` |
+| `"BossSpawn"` | `BasePart` | `ZoneNumber: number` (1..21, default `1`) | `BossController`, `GuardMobService`, `ZoneTeleporterService` |
 | `"Boss"` | `Model` *(runtime)* | `Zone: number`, `ZoneNumber: number`, `IsInvisible: boolean`, `BossName: string`, `HeadTopOffset: number` | `BossController`, `WeaponService`, `Milestone3Client` |
-| `"ZoneGate"` | `BasePart` | `ZoneNumber: number` or `Zone: number` | `ZoneGateService`, `ZoneTeleporterService`, `WorldDecoratorClient` |
-| `"EggStation"` | `BasePart` / `Model` | `EggId: string` (`"StarterEgg"`, `"LavaEgg"`, `"FrostEgg"`, `"CosmicEgg"`; default `"StarterEgg"`) | `EggService`, `WorldDecoratorClient` |
 | `"RevealColumn"` | `BasePart` / `Model` | — | `RevealColumnService`, `WorldDecoratorClient` |
 | `"GunShop"` | `BasePart` / `Model` | — | `GunShopService`, `WorldDecoratorClient` |
-| `"BaseUpgradePad"` | `BasePart` / `Model` | — | `BaseUpgradeService`, `WorldDecoratorClient` |
 
 ## 4. Network & Attribute Contracts
 
 ### `ReplicatedStorage.Remotes` (Managed by `src/shared/Remotes.luau`)
-- `GunFire` (`Client -> Server`): `(origin: Vector3, direction: Vector3, hitPart: BasePart?, hitPosition: Vector3?)`
-- `GunReload` (`Client -> Server`): `()`
-- `GunVfx` (`Server -> AllClients`): `(shooter: Player, origin: Vector3, endPos: Vector3, isHeadshot: boolean, gunId: string)`
-- `HitConfirm` (`Server -> Client`): `(damage: number, isHeadshot: boolean, killed: boolean)`
-- `GunState` (`Server -> Client`): `(gunId: string, ammo: number, maxAmmo: number, isReloading: boolean)`
-- `HatchEgg` (`Client -> Server`): `(eggId: string?)`
-- `EggHatched` (`Server -> Client`): `(petName: string, rarity: string, damageMultiplier: number)`
-- `RevealBoss` (`Server -> Client`): `(revealed: boolean)`
-- `BossSlamVfx` (`Server -> Client`): `(groundPos: Vector3, slamRadius: number, telegraphTime: number, startDiameter: number)` *(Zone 21 revealed players only)*
-- `ZoneNotice` (`Server -> Client`): `(message: string)`
-- `BuyOrEquipGun` (`Client -> Server`): `(gunId: string)`
-- `GunInventorySync` (`Server -> Client`): `(ownedGuns: { string }, equippedGunId: string)`
-- `OpenGunShop` (`Server -> Client`): `()`
-- `RequestBaseUpgrade` (`Client -> Server`): `()`
-- `TeleportToZone` (`Client -> Server`): `(zoneNumber: number)`
+- `GunFire` (`RemoteEvent`, `Client -> Server`): `(origin: Vector3, direction: Vector3, hitPart: BasePart?, hitPosition: Vector3?)`
+- `GunReload` (`RemoteEvent`, `Client -> Server`): `()`
+- `GunVfx` (`UnreliableRemoteEvent`, `Server -> AllClients`): `(shooter: Player, origin: Vector3, endPos: Vector3, isHeadshot: boolean, gunId: string)`
+- `HitConfirm` (`RemoteEvent`, `Server -> Client`): `(damage: number, isHeadshot: boolean, killed: boolean)`
+- `GunState` (`RemoteEvent`, `Server -> Client`): `(gunId: string, ammo: number, maxAmmo: number, isReloading: boolean)`
+- `UpgradeTreadmill` (`RemoteEvent`, `Client -> Server`): `()`
+- `CollectBaseCash` (`RemoteEvent`, `Client -> Server`): `()`
+- `EggRouletteStart` (`RemoteEvent`, `Server -> Client`): `(eggId: string, rarity: string, animalData: table, pool: { table })`
+- `EggRouletteSkip` (`RemoteEvent`, `Client -> Server`): `()`
+- `EggCarryState` (`RemoteEvent`, `Server -> Client`): `(carrying: boolean, zoneNumber: number?, eggRarity: string?)`
+- `EggHatched` (`RemoteEvent`, `Server -> Client`): `(animalName: string, rarity: string, damageMultiplier: number)`
+- `PlotAnimalsSync` (`RemoteEvent`, `Server -> Client`): `(plotIndex: number, animals: { table })`
+- `BossCreditSync` (`RemoteEvent`, `Server -> Client`): `(zoneNumber: number, credited: boolean)`
+- `GuardDangerCue` (`RemoteEvent`, `Server -> Client`): `(active: boolean, zoneNumber: number?)`
+- `RevealBoss` (`RemoteEvent`, `Server -> Client`): `(revealed: boolean)`
+- `BossSlamVfx` (`RemoteEvent`, `Server -> Client`): `(groundPos: Vector3, slamRadius: number, telegraphTime: number, startDiameter: number)` *(Zone 21 revealed players only)*
+- `ZoneNotice` (`RemoteEvent`, `Server -> Client`): `(message: string)`
+- `BuyOrEquipGun` (`RemoteEvent`, `Client -> Server`): `(gunId: string)`
+- `GunInventorySync` (`RemoteEvent`, `Server -> Client`): `(ownedGuns: { string }, equippedGunId: string)`
+- `OpenGunShop` (`RemoteEvent`, `Server -> Client`): `()`
+- `RequestBaseUpgrade` (`RemoteEvent`, `Client -> Server`): `()`
+- `TeleportToZone` (`RemoteEvent`, `Client -> Server`): `(zoneNumber: number)`
 
 ### Player Attributes (HUD, Shop & State Sync)
 - Movement (`MovementController`): `DashCharges` (`number`), `MaxDashCharges` (`number`), `IsSprinting` (`boolean`), `IsSliding` (`boolean`)
 - Weapon (`GunClient`): `EquippedGunId` (`string`), `GunAmmo` (`number`), `GunMaxAmmo` (`number`), `GunReloading` (`boolean`)
-- Progression/Shop (`DataManager`): `BaseLevel` (`number`), `BasePowerMultiplier` (`number`), `BaseCoinMultiplier` (`number`), `BaseMaxHealthBonus` (`number`), `HasRevealPass` (`boolean`), `PetDamageMultiplier` (`number`), `PetSpeedMultiplier` (`number`), `EquippedPetName` (`string`), `EquippedGun` (`string`), `OwnedGunsCsv` (`string`), `DataLoaded` (`boolean`)
+- Progression/Plot/Shop (`DataManager` & Plot Services): `Speed` (`number`), `TreadmillLevel` (`number`), `BaseLevel` (`number`), `BaseCoinMultiplier` (`number`), `BaseMaxHealthBonus` (`number`), `BestAnimalDamageMult` (`number`), `TotalAnimals` (`number`), `TotalIncomePerSec` (`number`), `StoredEggCount` (`number`), `PlotIndex` (`number`), `CarryingEgg` (`boolean`), `HasRevealPass` (`boolean`), `EquippedGun` (`string`), `OwnedGunsCsv` (`string`), `DataLoaded` (`boolean`)
 
 ## 5. Level 21 Special Rule (Client-Only Transparency)
 

@@ -1,55 +1,59 @@
 --!strict
 
-export type BaseUpgradeTier = {
+export type BaseLevelData = {
 	Level: number,
-	Title: string,
+	Name: string,
 	CostCoins: number,
-	PowerMultiplier: number,
-	CoinMultiplier: number,
+	MaxAnimals: number,
+	DisplaySlots: number,
 	MaxHealthBonus: number,
+	CoinMultiplier: number,
+	FenceColor: Color3,
 }
 
-local BaseUpgradeConfig: { [number]: BaseUpgradeTier } = {
+local MAX_LEVEL = 3
+
+local levels: { [number]: BaseLevelData } = {
 	[1] = {
 		Level = 1,
-		Title = "Campfire Starter Base",
+		Name = "Wooden Starter Base",
 		CostCoins = 0,
-		PowerMultiplier = 1.0,
-		CoinMultiplier = 1.0,
+		MaxAnimals = 5,
+		DisplaySlots = 5,
 		MaxHealthBonus = 0,
+		CoinMultiplier = 1.0,
+		FenceColor = Color3.fromRGB(175, 118, 62),
 	},
 	[2] = {
 		Level = 2,
-		Title = "Reinforced Timber Base",
-		CostCoins = 250,
-		PowerMultiplier = 1.35,
+		Name = "Reinforced Meadow Base",
+		CostCoins = 2500,
+		MaxAnimals = 15,
+		DisplaySlots = 15,
+		MaxHealthBonus = 40,
 		CoinMultiplier = 1.25,
-		MaxHealthBonus = 25,
+		FenceColor = Color3.fromRGB(230, 185, 70),
 	},
 	[3] = {
 		Level = 3,
-		Title = "Iron Bastion Base",
-		CostCoins = 1200,
-		PowerMultiplier = 1.85,
-		CoinMultiplier = 1.60,
-		MaxHealthBonus = 60,
-	},
-	[4] = {
-		Level = 4,
-		Title = "Frost Citadel Base",
-		CostCoins = 4500,
-		PowerMultiplier = 2.60,
-		CoinMultiplier = 2.15,
-		MaxHealthBonus = 110,
-	},
-	[5] = {
-		Level = 5,
-		Title = "Mythic Astral Fortress",
-		CostCoins = 15000,
-		PowerMultiplier = 4.00,
-		CoinMultiplier = 3.00,
-		MaxHealthBonus = 200,
+		Name = "Mythic Infinite Sanctuary",
+		CostCoins = 25000,
+		MaxAnimals = math.huge,
+		DisplaySlots = 30,
+		MaxHealthBonus = 100,
+		CoinMultiplier = 1.6,
+		FenceColor = Color3.fromRGB(95, 225, 255),
 	},
 }
+
+local BaseUpgradeConfig = {
+	MaxLevel = MAX_LEVEL,
+	Levels = levels,
+}
+
+function BaseUpgradeConfig.GetLevel(level: number): BaseLevelData
+	local clamped = math.clamp(math.floor(level), 1, MAX_LEVEL)
+	return levels[clamped]
+end
 
 return BaseUpgradeConfig

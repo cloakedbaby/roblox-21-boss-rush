@@ -1,48 +1,41 @@
 --!strict
 
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local EggConfig = require(Shared:WaitForChild("Config"):WaitForChild("EggConfig") :: any)
+local ZoneConfig = require(Shared:WaitForChild("Config"):WaitForChild("ZoneConfig") :: any)
 
 local localPlayer = Players.LocalPlayer
 
 local TAGS = {
 	"Treadmill",
-	"EggStation",
-	"ZoneGate",
 	"RevealColumn",
 	"GunShop",
 	"BaseUpgradePad",
+	"SpeedSign",
 }
 
+local ANIM_CULL_DIST = 110
+local BIOME_CHECK_INTERVAL = 0.25
+
 local COLOR_DARK_METAL = Color3.fromRGB(38, 42, 52)
-local COLOR_STONE = Color3.fromRGB(92, 98, 110)
 local COLOR_TREADMILL_NEON = Color3.fromRGB(70, 225, 255)
-local COLOR_EGG_SHELL = Color3.fromRGB(246, 240, 224)
-local COLOR_EGG_NEON = Color3.fromRGB(95, 240, 175)
-local COLOR_GATE_OPEN = Color3.fromRGB(80, 235, 130)
-local COLOR_GATE_LOCKED = Color3.fromRGB(255, 165, 60)
 local COLOR_REVEAL_PURPLE = Color3.fromRGB(170, 85, 255)
 local COLOR_GUNSHOP_NEON = Color3.fromRGB(70, 195, 255)
 local COLOR_BASE_UPGRADE_NEON = Color3.fromRGB(80, 245, 220)
-
-local EGG_ACCENT_COLORS: { [string]: Color3 } = {
-	StarterEgg = Color3.fromRGB(95, 240, 175),
-	LavaEgg = Color3.fromRGB(255, 128, 48),
-	FrostEgg = Color3.fromRGB(115, 215, 255),
-	CosmicEgg = Color3.fromRGB(180, 95, 255),
-}
+local COLOR_SPEED_MET = Color3.fromRGB(85, 235, 130)
+local COLOR_SPEED_LOW = Color3.fromRGB(255, 85, 85)
 
 type AnimatedTreadmill = {
 	baseCFrame: CFrame,
 	topY: number,
 	alongX: boolean,
 	travelLength: number,
-	stripeWidth: number,
 	stripes: { BasePart },
 }
 
@@ -56,10 +49,12 @@ type AnimatedOrb = {
 	extraOffset: CFrame?,
 }
 
-type ZoneGateVisual = {
+type SpeedSignVisual = {
 	zoneNumber: number,
+	recommendedSpeed: number,
 	statusLabel: TextLabel,
-	glowParts: { BasePart },
+	stroke: UIStroke,
+	accentParts: { BasePart },
 }
 
 type TargetEntry = {
@@ -73,8 +68,7 @@ local decoratedTargets: { [Instance]: TargetEntry } = {}
 local pendingAncestryConns: { [Instance]: RBXScriptConnection } = {}
 local animatedTreadmills: { [Instance]: AnimatedTreadmill } = {}
 local animatedOrbs: { [Instance]: AnimatedOrb } = {}
-local zoneGateVisuals: { [Instance]: ZoneGateVisual } = {}
-local leaderstatsConns: { RBXScriptConnection } = {}
+local speedSignVisuals: { [Instance]: SpeedSignVisual } = {}
 
 local function makeDecorPart(
 	name: string,
@@ -127,11 +121,11 @@ local function createBillboard(
 	subText: string?,
 	subColor: Color3?,
 	widthStuds: number?
-): (BillboardGui, TextLabel, TextLabel?)
+): (BillboardGui, TextLabel, TextLabel?, UIStroke)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "DecorBillboard"
 	billboard.Adornee = adornee
-	billboard.Size = UDim2.new(widthStuds or 7.2, 0, if subText then 2.3 else 1.65, 0)
+	billboard.Size = UDim2.fromScale(widthStuds or 7.2, if subText then 2.3 else 1.65)
 	billboard.StudsOffset = studsOffset
 	billboard.MaxDistance = 85
 	billboard.AlwaysOnTop = false
@@ -198,34 +192,31 @@ local function createBillboard(
 		subLabel = lbl
 	end
 
-	return billboard, titleLabel, subLabel
+	return billboard, titleLabel, subLabel, stroke
 end
 
-local function getUnlockedZone(): number
-	local ls = localPlayer:FindFirstChild("leaderstats")
-	if ls then
-		local uz = ls:FindFirstChild("UnlockedZone")
-		if uz and (uz:IsA("IntValue") or uz:IsA("NumberValue")) then
-			return uz.Value
-		end
-	end
-	return 1
+local function getPlayerSpeed(): number
+	local s = localPlayer:GetAttribute("Speed")
+	return if typeof(s) == "number" then s else 0
 end
 
-local function updateZoneGateVisual(visual: ZoneGateVisual, unlockedZone: number)
-	local isOpen = unlockedZone >= visual.zoneNumber
-	local color = if isOpen then COLOR_GATE_OPEN else COLOR_GATE_LOCKED
-	visual.statusLabel.Text = if isOpen then "OPEN" else "LOCKED"
+local function updateSpeedSignVisual(visual: SpeedSignVisual, playerSpeed: number)
+	local met = playerSpeed >= visual.recommendedSpeed
+	local color = if met then COLOR_SPEED_MET else COLOR_SPEED_LOW
+	visual.statusLabel.Text = if met
+		then `✓ Rec. Speed {visual.recommendedSpeed}`
+		else `⚠ {visual.recommendedSpeed} Speed — Train on Treadmill!`
 	visual.statusLabel.TextColor3 = color
-	for _, part in visual.glowParts do
+	visual.stroke.Color = color
+	for _, part in visual.accentParts do
 		part.Color = color
 	end
 end
 
-local function updateAllZoneGates()
-	local unlockedZone = getUnlockedZone()
-	for _, visual in zoneGateVisuals do
-		updateZoneGateVisual(visual, unlockedZone)
+local function updateAllSpeedSigns()
+	local playerSpeed = getPlayerSpeed()
+	for _, visual in speedSignVisuals do
+		updateSpeedSignVisual(visual, playerSpeed)
 	end
 end
 
@@ -239,11 +230,39 @@ local function buildTreadmillDecor(target: Instance, visuals: Model, cf: CFrame,
 	local railOffset = math.max(beltWidth * 0.5 - 0.18, 0.5)
 
 	if alongX then
-		makeDecorPart("RailLeft", Vector3.new(railLength, 0.36, 0.32), cf * CFrame.new(0, topY + 0.18, -railOffset), COLOR_DARK_METAL, Enum.Material.Metal, visuals)
-		makeDecorPart("RailRight", Vector3.new(railLength, 0.36, 0.32), cf * CFrame.new(0, topY + 0.18, railOffset), COLOR_DARK_METAL, Enum.Material.Metal, visuals)
+		makeDecorPart(
+			"RailLeft",
+			Vector3.new(railLength, 0.36, 0.32),
+			cf * CFrame.new(0, topY + 0.18, -railOffset),
+			COLOR_DARK_METAL,
+			Enum.Material.Metal,
+			visuals
+		)
+		makeDecorPart(
+			"RailRight",
+			Vector3.new(railLength, 0.36, 0.32),
+			cf * CFrame.new(0, topY + 0.18, railOffset),
+			COLOR_DARK_METAL,
+			Enum.Material.Metal,
+			visuals
+		)
 	else
-		makeDecorPart("RailLeft", Vector3.new(0.32, 0.36, railLength), cf * CFrame.new(-railOffset, topY + 0.18, 0), COLOR_DARK_METAL, Enum.Material.Metal, visuals)
-		makeDecorPart("RailRight", Vector3.new(0.32, 0.36, railLength), cf * CFrame.new(railOffset, topY + 0.18, 0), COLOR_DARK_METAL, Enum.Material.Metal, visuals)
+		makeDecorPart(
+			"RailLeft",
+			Vector3.new(0.32, 0.36, railLength),
+			cf * CFrame.new(-railOffset, topY + 0.18, 0),
+			COLOR_DARK_METAL,
+			Enum.Material.Metal,
+			visuals
+		)
+		makeDecorPart(
+			"RailRight",
+			Vector3.new(0.32, 0.36, railLength),
+			cf * CFrame.new(railOffset, topY + 0.18, 0),
+			COLOR_DARK_METAL,
+			Enum.Material.Metal,
+			visuals
+		)
 	end
 
 	local stripeWidth = math.max(beltWidth - 0.85, 1.2)
@@ -266,17 +285,14 @@ local function buildTreadmillDecor(target: Instance, visuals: Model, cf: CFrame,
 		topY = topY + 0.05,
 		alongX = alongX,
 		travelLength = math.max(beltLength - 1.0, 2),
-		stripeWidth = stripeWidth,
 		stripes = stripes,
 	}
 
-	local tierAttr = target:GetAttribute("Tier")
-	local tierNum = if typeof(tierAttr) == "number" then tierAttr else 1
 	createBillboard(
 		visuals,
 		anchor,
 		Vector3.new(0, topY + 3.6, 0),
-		string.format("TREADMILL (Tier %d)", tierNum),
+		"SPEED TREADMILL",
 		COLOR_TREADMILL_NEON,
 		nil,
 		nil,
@@ -284,120 +300,44 @@ local function buildTreadmillDecor(target: Instance, visuals: Model, cf: CFrame,
 	)
 end
 
-local function buildEggStationDecor(target: Instance, visuals: Model, cf: CFrame, size: Vector3, anchor: BasePart)
+local function buildSpeedSignDecor(target: Instance, visuals: Model, cf: CFrame, size: Vector3, anchor: BasePart)
+	local zoneAttr = target:GetAttribute("ZoneNumber")
+	local zoneNumber = if typeof(zoneAttr) == "number" then zoneAttr else 1
+	local zoneData = ZoneConfig[zoneNumber]
+	local recSpeed = if zoneData then zoneData.RecommendedSpeed else 0
+	local zoneName = if zoneData then zoneData.Name else ("Zone " .. tostring(zoneNumber))
+
 	local topY = size.Y * 0.5
-	local ringRadius = math.max(math.min(size.X, size.Z) * 0.65, 3.6)
-
-	local eggIdAttr = target:GetAttribute("EggId")
-	local eggId = if typeof(eggIdAttr) == "string" and eggIdAttr ~= "" then eggIdAttr else "StarterEgg"
-	local eggData = EggConfig[eggId] or EggConfig.StarterEgg
-	local displayName = if eggData and typeof(eggData.DisplayName) == "string" then eggData.DisplayName else "Backyard Egg"
-	local costCoins = if eggData and typeof(eggData.CostCoins) == "number" then eggData.CostCoins else 100
-	local accentColor = EGG_ACCENT_COLORS[eggId] or COLOR_EGG_NEON
-
-	-- Stone pedestal ring
-	makeDecorPart(
-		"PedestalRing",
-		Vector3.new(0.45, ringRadius, ringRadius),
-		cf * CFrame.new(0, topY + 0.22, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		COLOR_STONE,
-		Enum.Material.Slate,
-		visuals,
-		Enum.PartType.Cylinder
-	)
-	makeDecorPart(
-		"PedestalNeonRing",
-		Vector3.new(0.15, ringRadius * 0.82, ringRadius * 0.82),
-		cf * CFrame.new(0, topY + 0.48, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		accentColor,
+	local strip = makeDecorPart(
+		"SignNeonStrip",
+		Vector3.new(math.max(size.X, 4), 0.22, 0.25),
+		cf * CFrame.new(0, topY + 0.12, 0),
+		COLOR_SPEED_MET,
 		Enum.Material.Neon,
-		visuals,
-		Enum.PartType.Cylinder
+		visuals
 	)
 
-	-- Floating ovoid Egg (MeshType.Sphere scaled 2.2, 2.8, 2.2)
-	local eggBaseCF = cf * CFrame.new(0, topY + 3.0, 0)
-	local egg = makeDecorPart("Egg", Vector3.new(1, 1, 1), eggBaseCF, COLOR_EGG_SHELL, Enum.Material.SmoothPlastic, visuals)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Scale = Vector3.new(2.2, 2.8, 2.2)
-	mesh.Parent = egg
-
-	local eggAccent = makeDecorPart(
-		"EggNeonBand",
-		Vector3.new(0.24, 2.4, 2.4),
-		eggBaseCF * CFrame.Angles(0, 0, math.rad(90)),
-		accentColor,
-		Enum.Material.Neon,
-		visuals,
-		Enum.PartType.Cylinder
-	)
-
-	animatedOrbs[target] = {
-		part = egg,
-		baseCFrame = eggBaseCF,
-		bobAmp = 0.35,
-		bobSpeed = 2.4,
-		spinSpeed = 1.2,
-		extraPart = eggAccent,
-		extraOffset = CFrame.Angles(0, 0, math.rad(90)),
-	}
-
-	createBillboard(
+	local _, _, subLabel, stroke = createBillboard(
 		visuals,
 		anchor,
-		Vector3.new(0, topY + 6.4, 0),
-		displayName,
-		accentColor,
-		string.format("%d Coins", costCoins),
-		Color3.fromRGB(255, 220, 100),
-		7.0
-	)
-end
-
-local function buildZoneGateDecor(target: Instance, visuals: Model, cf: CFrame, size: Vector3, anchor: BasePart)
-	local topY = size.Y * 0.5
-	local alongX = size.X >= size.Z
-	local halfSpan = (if alongX then size.X else size.Z) * 0.5 + 0.5
-	local pillarHeight = 9.5
-	local pillarCenterY = -size.Y * 0.5 + pillarHeight * 0.5
-
-	local leftOffset = if alongX then CFrame.new(-halfSpan, pillarCenterY, 0) else CFrame.new(0, pillarCenterY, -halfSpan)
-	local rightOffset = if alongX then CFrame.new(halfSpan, pillarCenterY, 0) else CFrame.new(0, pillarCenterY, halfSpan)
-
-	makeDecorPart("LeftPillar", Vector3.new(1.1, pillarHeight, 1.1), cf * leftOffset, COLOR_DARK_METAL, Enum.Material.Metal, visuals)
-	makeDecorPart("RightPillar", Vector3.new(1.1, pillarHeight, 1.1), cf * rightOffset, COLOR_DARK_METAL, Enum.Material.Metal, visuals)
-
-	local glowShift = halfSpan - 0.58
-	local glowLeftOffset = if alongX then CFrame.new(-glowShift, pillarCenterY, 0) else CFrame.new(0, pillarCenterY, -glowShift)
-	local glowRightOffset = if alongX then CFrame.new(glowShift, pillarCenterY, 0) else CFrame.new(0, pillarCenterY, glowShift)
-	local glowSize = if alongX then Vector3.new(0.22, pillarHeight - 0.6, 0.45) else Vector3.new(0.45, pillarHeight - 0.6, 0.22)
-
-	local leftGlow = makeDecorPart("LeftGlow", glowSize, cf * glowLeftOffset, COLOR_GATE_LOCKED, Enum.Material.Neon, visuals)
-	local rightGlow = makeDecorPart("RightGlow", glowSize, cf * glowRightOffset, COLOR_GATE_LOCKED, Enum.Material.Neon, visuals)
-
-	local zoneAttr = target:GetAttribute("ZoneNumber") or target:GetAttribute("Zone")
-	local zoneNumber = if typeof(zoneAttr) == "number" then zoneAttr else 2
-
-	local _, _, subLabel = createBillboard(
-		visuals,
-		anchor,
-		Vector3.new(0, topY + 6.5, 0),
-		string.format("ZONE %d GATE", zoneNumber),
-		Color3.fromRGB(235, 240, 250),
-		"LOCKED",
-		COLOR_GATE_LOCKED,
-		8.0
+		Vector3.new(0, topY + 3.4, 0),
+		`ZONE {zoneNumber} — {zoneName}`,
+		Color3.fromRGB(240, 244, 250),
+		`Rec. Speed {recSpeed}`,
+		COLOR_SPEED_MET,
+		9.5
 	)
 
 	if subLabel then
-		local visual: ZoneGateVisual = {
+		local visual: SpeedSignVisual = {
 			zoneNumber = zoneNumber,
+			recommendedSpeed = recSpeed,
 			statusLabel = subLabel,
-			glowParts = { leftGlow, rightGlow },
+			stroke = stroke,
+			accentParts = { strip },
 		}
-		zoneGateVisuals[target] = visual
-		updateZoneGateVisual(visual, getUnlockedZone())
+		speedSignVisuals[target] = visual
+		updateSpeedSignVisual(visual, getPlayerSpeed())
 	end
 end
 
@@ -473,28 +413,40 @@ local function buildGunShopDecor(_target: Instance, visuals: Model, cf: CFrame, 
 	local halfZ = size.Z * 0.5
 	local trimHeight = 0.16
 
-	-- Neon base trim around pad perimeter
-	makeDecorPart("TrimFront", Vector3.new(size.X, trimHeight, 0.22), cf * CFrame.new(0, topY + 0.08, -halfZ), COLOR_GUNSHOP_NEON, Enum.Material.Neon, visuals)
-	makeDecorPart("TrimBack", Vector3.new(size.X, trimHeight, 0.22), cf * CFrame.new(0, topY + 0.08, halfZ), COLOR_GUNSHOP_NEON, Enum.Material.Neon, visuals)
-	makeDecorPart("TrimLeft", Vector3.new(0.22, trimHeight, size.Z), cf * CFrame.new(-halfX, topY + 0.08, 0), COLOR_GUNSHOP_NEON, Enum.Material.Neon, visuals)
-	makeDecorPart("TrimRight", Vector3.new(0.22, trimHeight, size.Z), cf * CFrame.new(halfX, topY + 0.08, 0), COLOR_GUNSHOP_NEON, Enum.Material.Neon, visuals)
-
-	-- Angled display bar
-	local displayWidth = math.max(size.X * 0.72, 3.5)
-	local displayCF = cf * CFrame.new(0, topY + 1.4, halfZ * 0.45) * CFrame.Angles(math.rad(-22), 0, 0)
-	makeDecorPart("DisplayBar", Vector3.new(displayWidth, 0.35, 1.4), displayCF, COLOR_DARK_METAL, Enum.Material.Metal, visuals)
-	makeDecorPart("DisplayAccent", Vector3.new(displayWidth * 0.85, 0.18, 0.25), displayCF * CFrame.new(0, 0.25, 0), COLOR_GUNSHOP_NEON, Enum.Material.Neon, visuals)
-
-	createBillboard(
-		visuals,
-		anchor,
-		Vector3.new(0, topY + 4.8, 0),
-		"GUN SHOP",
+	makeDecorPart(
+		"TrimFront",
+		Vector3.new(size.X, trimHeight, 0.22),
+		cf * CFrame.new(0, topY + 0.08, -halfZ),
 		COLOR_GUNSHOP_NEON,
-		nil,
-		nil,
-		8.0
+		Enum.Material.Neon,
+		visuals
 	)
+	makeDecorPart(
+		"TrimBack",
+		Vector3.new(size.X, trimHeight, 0.22),
+		cf * CFrame.new(0, topY + 0.08, halfZ),
+		COLOR_GUNSHOP_NEON,
+		Enum.Material.Neon,
+		visuals
+	)
+	makeDecorPart(
+		"TrimLeft",
+		Vector3.new(0.22, trimHeight, size.Z),
+		cf * CFrame.new(-halfX, topY + 0.08, 0),
+		COLOR_GUNSHOP_NEON,
+		Enum.Material.Neon,
+		visuals
+	)
+	makeDecorPart(
+		"TrimRight",
+		Vector3.new(0.22, trimHeight, size.Z),
+		cf * CFrame.new(halfX, topY + 0.08, 0),
+		COLOR_GUNSHOP_NEON,
+		Enum.Material.Neon,
+		visuals
+	)
+
+	createBillboard(visuals, anchor, Vector3.new(0, topY + 4.8, 0), "GUN SHOP", COLOR_GUNSHOP_NEON, nil, nil, 8.0)
 end
 
 local function buildBaseUpgradePadDecor(_target: Instance, visuals: Model, cf: CFrame, size: Vector3, anchor: BasePart)
@@ -503,34 +455,38 @@ local function buildBaseUpgradePadDecor(_target: Instance, visuals: Model, cf: C
 	local halfZ = size.Z * 0.5
 	local trimHeight = 0.16
 
-	makeDecorPart("TrimFront", Vector3.new(size.X, trimHeight, 0.24), cf * CFrame.new(0, topY + 0.08, -halfZ), COLOR_BASE_UPGRADE_NEON, Enum.Material.Neon, visuals)
-	makeDecorPart("TrimBack", Vector3.new(size.X, trimHeight, 0.24), cf * CFrame.new(0, topY + 0.08, halfZ), COLOR_BASE_UPGRADE_NEON, Enum.Material.Neon, visuals)
-	makeDecorPart("TrimLeft", Vector3.new(0.24, trimHeight, size.Z), cf * CFrame.new(-halfX, topY + 0.08, 0), COLOR_BASE_UPGRADE_NEON, Enum.Material.Neon, visuals)
-	makeDecorPart("TrimRight", Vector3.new(0.24, trimHeight, size.Z), cf * CFrame.new(halfX, topY + 0.08, 0), COLOR_BASE_UPGRADE_NEON, Enum.Material.Neon, visuals)
-
-	local ringSize = math.max(math.min(size.X, size.Z) * 0.6, 3.0)
 	makeDecorPart(
-		"UpgradeInnerRing",
-		Vector3.new(0.12, ringSize, ringSize),
-		cf * CFrame.new(0, topY + 0.06, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		"TrimFront",
+		Vector3.new(size.X, trimHeight, 0.24),
+		cf * CFrame.new(0, topY + 0.08, -halfZ),
 		COLOR_BASE_UPGRADE_NEON,
 		Enum.Material.Neon,
-		visuals,
-		Enum.PartType.Cylinder
+		visuals
 	)
-
-	local postOffsetX = math.max(halfX - 0.35, 1.0)
-	local postOffsetZ = math.max(halfZ - 0.35, 1.0)
-	local cornerOffsets = {
-		CFrame.new(-postOffsetX, topY + 0.45, -postOffsetZ),
-		CFrame.new(postOffsetX, topY + 0.45, -postOffsetZ),
-		CFrame.new(-postOffsetX, topY + 0.45, postOffsetZ),
-		CFrame.new(postOffsetX, topY + 0.45, postOffsetZ),
-	}
-	for i, offset in cornerOffsets do
-		makeDecorPart("CornerPost" .. tostring(i), Vector3.new(0.32, 0.9, 0.32), cf * offset, COLOR_DARK_METAL, Enum.Material.Metal, visuals)
-		makeDecorPart("CornerCap" .. tostring(i), Vector3.new(0.36, 0.16, 0.36), cf * offset * CFrame.new(0, 0.5, 0), COLOR_BASE_UPGRADE_NEON, Enum.Material.Neon, visuals)
-	end
+	makeDecorPart(
+		"TrimBack",
+		Vector3.new(size.X, trimHeight, 0.24),
+		cf * CFrame.new(0, topY + 0.08, halfZ),
+		COLOR_BASE_UPGRADE_NEON,
+		Enum.Material.Neon,
+		visuals
+	)
+	makeDecorPart(
+		"TrimLeft",
+		Vector3.new(0.24, trimHeight, size.Z),
+		cf * CFrame.new(-halfX, topY + 0.08, 0),
+		COLOR_BASE_UPGRADE_NEON,
+		Enum.Material.Neon,
+		visuals
+	)
+	makeDecorPart(
+		"TrimRight",
+		Vector3.new(0.24, trimHeight, size.Z),
+		cf * CFrame.new(halfX, topY + 0.08, 0),
+		COLOR_BASE_UPGRADE_NEON,
+		Enum.Material.Neon,
+		visuals
+	)
 
 	createBillboard(
 		visuals,
@@ -563,7 +519,7 @@ local function cleanupTarget(target: Instance)
 	end
 	animatedTreadmills[target] = nil
 	animatedOrbs[target] = nil
-	zoneGateVisuals[target] = nil
+	speedSignVisuals[target] = nil
 end
 
 local function decorateTarget(target: Instance, tag: string)
@@ -608,21 +564,26 @@ local function decorateTarget(target: Instance, tag: string)
 	visuals.Name = "DecorVisuals"
 	visuals.Parent = target
 
-	local anchor = makeDecorPart("BillboardAnchor", Vector3.new(0.2, 0.2, 0.2), cf, COLOR_DARK_METAL, Enum.Material.SmoothPlastic, visuals)
+	local anchor = makeDecorPart(
+		"BillboardAnchor",
+		Vector3.new(0.2, 0.2, 0.2),
+		cf,
+		COLOR_DARK_METAL,
+		Enum.Material.SmoothPlastic,
+		visuals
+	)
 	anchor.Transparency = 1
 
 	if tag == "Treadmill" then
 		buildTreadmillDecor(target, visuals, cf, size, anchor)
-	elseif tag == "EggStation" then
-		buildEggStationDecor(target, visuals, cf, size, anchor)
-	elseif tag == "ZoneGate" then
-		buildZoneGateDecor(target, visuals, cf, size, anchor)
 	elseif tag == "RevealColumn" then
 		buildRevealColumnDecor(target, visuals, cf, size, anchor)
 	elseif tag == "GunShop" then
 		buildGunShopDecor(target, visuals, cf, size, anchor)
 	elseif tag == "BaseUpgradePad" then
 		buildBaseUpgradePadDecor(target, visuals, cf, size, anchor)
+	elseif tag == "SpeedSign" then
+		buildSpeedSignDecor(target, visuals, cf, size, anchor)
 	end
 
 	local ancestryConn = target.AncestryChanged:Connect(function()
@@ -631,21 +592,11 @@ local function decorateTarget(target: Instance, tag: string)
 		end
 	end)
 
-	local attrConn: RBXScriptConnection? = nil
-	if tag == "EggStation" then
-		attrConn = target:GetAttributeChangedSignal("EggId"):Connect(function()
-			if decoratedTargets[target] and CollectionService:HasTag(target, "EggStation") then
-				cleanupTarget(target)
-				decorateTarget(target, "EggStation")
-			end
-		end)
-	end
-
 	decoratedTargets[target] = {
 		tag = tag,
 		visualsModel = visuals,
 		ancestryConn = ancestryConn,
-		attrConn = attrConn,
+		attrConn = nil,
 	}
 end
 
@@ -666,58 +617,92 @@ for _, tag in TAGS do
 	end)
 end
 
-local function bindLeaderstats(ls: Instance)
-	for _, conn in leaderstatsConns do
-		conn:Disconnect()
-	end
-	table.clear(leaderstatsConns)
+localPlayer:GetAttributeChangedSignal("Speed"):Connect(updateAllSpeedSigns)
 
-	local function hookStat(child: Instance)
-		if child.Name == "UnlockedZone" and (child:IsA("IntValue") or child:IsA("NumberValue")) then
-			table.insert(leaderstatsConns, child.Changed:Connect(updateAllZoneGates))
-			updateAllZoneGates()
-		end
-	end
+-- Discrete zone-transition biome tinting (never per-frame)
+local currentBiomeZone = -1
+local lastBiomeCheck = 0
+local SAFE_LINE_Z = -65
+local ZONE_LENGTH = 80
+local BIOME_TWEEN_INFO = TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
-	for _, child in ls:GetChildren() do
-		hookStat(child)
+local function getBiomePreset(zone: number): (Color3, Color3, number)
+	if zone <= 0 then
+		return Color3.fromRGB(165, 210, 255), Color3.fromRGB(255, 255, 255), 0.22
+	elseif zone == 3 or zone == 10 then
+		return Color3.fromRGB(255, 165, 115), Color3.fromRGB(255, 230, 215), 0.28
+	elseif zone == 7 or zone == 14 then
+		return Color3.fromRGB(180, 230, 255), Color3.fromRGB(225, 245, 255), 0.28
+	elseif zone == 21 then
+		return Color3.fromRGB(115, 85, 155), Color3.fromRGB(205, 190, 230), 0.38
 	end
-	table.insert(leaderstatsConns, ls.ChildAdded:Connect(hookStat))
+	local zData = ZoneConfig[zone]
+	local tint = if zData and zData.BodyColor then zData.BodyColor else Color3.fromRGB(165, 210, 255)
+	local blended = Color3.fromRGB(165, 210, 255):Lerp(tint, 0.25)
+	return blended, Color3.fromRGB(255, 255, 255):Lerp(tint, 0.08), 0.24
 end
 
-local existingLeaderstats = localPlayer:FindFirstChild("leaderstats")
-if existingLeaderstats then
-	bindLeaderstats(existingLeaderstats)
-end
-
-localPlayer.ChildAdded:Connect(function(child: Instance)
-	if child.Name == "leaderstats" then
-		bindLeaderstats(child)
+local function updateBiomeIfChanged(rootPos: Vector3)
+	local zone = 0
+	if rootPos.Z < SAFE_LINE_Z then
+		zone = math.clamp(math.floor((SAFE_LINE_Z - rootPos.Z) / ZONE_LENGTH) + 1, 1, 21)
 	end
-end)
+	if zone == currentBiomeZone then
+		return
+	end
+	currentBiomeZone = zone
+
+	local atmoColor, ccTint, atmoDensity = getBiomePreset(zone)
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmosphere then
+		TweenService:Create(atmosphere, BIOME_TWEEN_INFO, {
+			Color = atmoColor,
+			Density = atmoDensity,
+		}):Play()
+	end
+	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+	if cc then
+		TweenService:Create(cc, BIOME_TWEEN_INFO, {
+			TintColor = ccTint,
+		}):Play()
+	end
+end
 
 RunService.RenderStepped:Connect(function()
 	local now = os.clock()
+	local camera = workspace.CurrentCamera
+	local camPos = if camera then camera.CFrame.Position else Vector3.zero
+
+	local char = localPlayer.Character
+	local root = if char then char:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+	if root and now - lastBiomeCheck >= BIOME_CHECK_INTERVAL then
+		lastBiomeCheck = now
+		updateBiomeIfChanged(root.Position)
+	end
 
 	for _, tm in animatedTreadmills do
-		for i, stripe in tm.stripes do
-			local phase = ((now * 0.9 + (i - 1) / 4) % 1) - 0.5
-			local offset = phase * tm.travelLength
-			if tm.alongX then
-				stripe.CFrame = tm.baseCFrame * CFrame.new(offset, tm.topY, 0)
-			else
-				stripe.CFrame = tm.baseCFrame * CFrame.new(0, tm.topY, offset)
+		if (tm.baseCFrame.Position - camPos).Magnitude <= ANIM_CULL_DIST then
+			for i, stripe in tm.stripes do
+				local phase = ((now * 0.9 + (i - 1) / 4) % 1) - 0.5
+				local offset = phase * tm.travelLength
+				if tm.alongX then
+					stripe.CFrame = tm.baseCFrame * CFrame.new(offset, tm.topY, 0)
+				else
+					stripe.CFrame = tm.baseCFrame * CFrame.new(0, tm.topY, offset)
+				end
 			end
 		end
 	end
 
 	for _, orb in animatedOrbs do
-		local bobY = math.sin(now * orb.bobSpeed) * orb.bobAmp
-		local rotY = now * orb.spinSpeed
-		local nextCF = orb.baseCFrame * CFrame.new(0, bobY, 0) * CFrame.Angles(0, rotY, 0)
-		orb.part.CFrame = nextCF
-		if orb.extraPart and orb.extraOffset then
-			orb.extraPart.CFrame = nextCF * orb.extraOffset
+		if (orb.baseCFrame.Position - camPos).Magnitude <= ANIM_CULL_DIST then
+			local bobY = math.sin(now * orb.bobSpeed) * orb.bobAmp
+			local rotY = now * orb.spinSpeed
+			local nextCF = orb.baseCFrame * CFrame.new(0, bobY, 0) * CFrame.Angles(0, rotY, 0)
+			orb.part.CFrame = nextCF
+			if orb.extraPart and orb.extraOffset then
+				orb.extraPart.CFrame = nextCF * orb.extraOffset
+			end
 		end
 	end
 end)

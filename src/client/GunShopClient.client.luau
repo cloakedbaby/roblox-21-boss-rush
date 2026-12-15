@@ -20,20 +20,14 @@ local COLOR_TEXT = Color3.fromRGB(240, 244, 248)
 local COLOR_MUTED = Color3.fromRGB(155, 165, 182)
 local COLOR_EQUIPPED = Color3.fromRGB(52, 168, 98)
 local COLOR_EQUIP = Color3.fromRGB(55, 138, 235)
-local COLOR_LOCKED = Color3.fromRGB(85, 92, 108)
+local COLOR_NO_COINS = Color3.fromRGB(60, 66, 82)
 local COLOR_BUY = Color3.fromRGB(225, 172, 48)
 local COLOR_CLOSE = Color3.fromRGB(190, 68, 68)
 
-type GunEntry = {
-	id: string,
-	data: { [string]: any },
-}
-
 type RowWidgets = {
 	id: string,
-	data: { [string]: any },
+	costCoins: number,
 	button: TextButton,
-	reqLabel: TextLabel,
 }
 
 local equippedGunId: string = ""
@@ -83,19 +77,19 @@ screenGui.ResetOnSpawn = false
 screenGui.IgnoreGuiInset = true
 screenGui.Parent = playerGui
 
--- Compact toggle button above MovementPanel
+-- Compact touch-friendly toggle button above MovementPanel
 local toggleButton = Instance.new("TextButton")
 toggleButton.Name = "GunShopToggle"
 toggleButton.AnchorPoint = Vector2.new(0, 1)
 toggleButton.Position = UDim2.new(0, 24, 1, -96)
-toggleButton.Size = UDim2.fromOffset(130, 32)
+toggleButton.Size = UDim2.fromOffset(130, 34)
 toggleButton.BackgroundColor3 = COLOR_PANEL
 toggleButton.BackgroundTransparency = 0.1
 toggleButton.BorderSizePixel = 0
 toggleButton.Font = Enum.Font.GothamBold
 toggleButton.TextSize = 13
 toggleButton.TextColor3 = COLOR_TEXT
-toggleButton.Text = "GUN SHOP [G]"
+toggleButton.Text = "GUN SHOP"
 toggleButton.Parent = screenGui
 
 local toggleCorner = Instance.new("UICorner")
@@ -155,7 +149,7 @@ local titleLabel = Instance.new("TextLabel")
 titleLabel.Name = "Title"
 titleLabel.BackgroundTransparency = 1
 titleLabel.Position = UDim2.fromOffset(16, 6)
-titleLabel.Size = UDim2.fromOffset(180, 22)
+titleLabel.Size = UDim2.fromOffset(200, 22)
 titleLabel.Font = Enum.Font.GothamBold
 titleLabel.TextSize = 18
 titleLabel.TextColor3 = COLOR_TEXT
@@ -168,11 +162,11 @@ walletLabel.Name = "WalletInfo"
 walletLabel.BackgroundTransparency = 1
 walletLabel.Position = UDim2.fromOffset(16, 28)
 walletLabel.Size = UDim2.fromOffset(340, 18)
-walletLabel.Font = Enum.Font.GothamSemibold
+walletLabel.Font = Enum.Font.GothamMedium
 walletLabel.TextSize = 12
 walletLabel.TextColor3 = COLOR_MUTED
 walletLabel.TextXAlignment = Enum.TextXAlignment.Left
-walletLabel.Text = "Zone 1 | 0 Coins"
+walletLabel.Text = "Best Zone 1 | 0 Coins"
 walletLabel.Parent = headerFrame
 
 local closeButton = Instance.new("TextButton")
@@ -216,15 +210,13 @@ listPadding.PaddingBottom = UDim.new(0, 4)
 listPadding.Parent = listFrame
 
 local function refreshRows()
-	local unlockedZone = getLeaderstatNumber("UnlockedZone", 1)
+	local bestZone = getLeaderstatNumber("BestZone", 1)
 	local coins = getLeaderstatNumber("Coins", 0)
-	walletLabel.Text = string.format("Unlocked Zone %d  |  %d Coins", unlockedZone, coins)
+	walletLabel.Text = string.format("Best Zone %d  |  %d Coins", bestZone, coins)
 
 	for _, row in rowWidgets do
 		local id = row.id
-		local data = row.data
-		local reqZone = if typeof(data.RequiredZone) == "number" then data.RequiredZone else 1
-		local costCoins = if typeof(data.CostCoins) == "number" then data.CostCoins else 0
+		local costCoins = row.costCoins
 		local button = row.button
 
 		if equippedGunId == id then
@@ -239,14 +231,14 @@ local function refreshRows()
 			button.TextColor3 = COLOR_TEXT
 			button.Active = true
 			button.AutoButtonColor = true
-		elseif unlockedZone < reqZone then
-			button.Text = string.format("LOCKED (Zone %d)", reqZone)
-			button.BackgroundColor3 = COLOR_LOCKED
+		elseif coins < costCoins then
+			button.Text = string.format("NEED %d", costCoins)
+			button.BackgroundColor3 = COLOR_NO_COINS
 			button.TextColor3 = COLOR_MUTED
 			button.Active = false
 			button.AutoButtonColor = false
 		else
-			button.Text = string.format("BUY (%d Coins)", costCoins)
+			button.Text = string.format("BUY (%d)", costCoins)
 			button.BackgroundColor3 = COLOR_BUY
 			button.TextColor3 = Color3.fromRGB(20, 22, 28)
 			button.Active = true
@@ -256,37 +248,9 @@ local function refreshRows()
 end
 
 local function buildRows()
-	local entries: { GunEntry } = {}
-	for id, data in GunConfig do
-		if typeof(id) == "string" and typeof(data) == "table" then
-			table.insert(entries, { id = id, data = data })
-		end
-	end
-
-	table.sort(entries, function(a: GunEntry, b: GunEntry): boolean
-		local orderA = if typeof(a.data.Order) == "number" then a.data.Order else 999
-		local orderB = if typeof(b.data.Order) == "number" then b.data.Order else 999
-		if orderA ~= orderB then
-			return orderA < orderB
-		end
-		local zoneA = if typeof(a.data.RequiredZone) == "number" then a.data.RequiredZone else 1
-		local zoneB = if typeof(b.data.RequiredZone) == "number" then b.data.RequiredZone else 1
-		if zoneA ~= zoneB then
-			return zoneA < zoneB
-		end
-		return a.id < b.id
-	end)
-
-	for index, entry in entries do
-		local id = entry.id
-		local data = entry.data
-		local gunName = if typeof(data.Name) == "string" then data.Name else id
-		local damage = if typeof(data.Damage) == "number" then data.Damage else 0
-		local fireRate = if typeof(data.FireRate) == "number" then data.FireRate else 0
-		local magSize = if typeof(data.MagazineSize) == "number" then data.MagazineSize else 0
-		local reqZone = if typeof(data.RequiredZone) == "number" then data.RequiredZone else 1
-		local costCoins = if typeof(data.CostCoins) == "number" then data.CostCoins else 0
-
+	local orderedGuns = GunConfig.GetOrderedGuns()
+	for index, data in orderedGuns do
+		local id = data.Id
 		local rowFrame = Instance.new("Frame")
 		rowFrame.Name = "Row_" .. id
 		rowFrame.LayoutOrder = index
@@ -315,7 +279,7 @@ local function buildRows()
 		nameLabel.TextColor3 = COLOR_TEXT
 		nameLabel.TextXAlignment = Enum.TextXAlignment.Left
 		nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-		nameLabel.Text = gunName
+		nameLabel.Text = data.Name
 		nameLabel.Parent = rowFrame
 
 		local statsLabel = Instance.new("TextLabel")
@@ -327,19 +291,19 @@ local function buildRows()
 		statsLabel.TextSize = 12
 		statsLabel.TextColor3 = COLOR_MUTED
 		statsLabel.TextXAlignment = Enum.TextXAlignment.Left
-		statsLabel.Text = string.format("DMG %d | Rate %.2fs | Mag %d", damage, fireRate, magSize)
+		statsLabel.Text = string.format("DMG %d | Rate %.2fs | Mag %d", data.Damage, data.FireRate, data.MagazineSize)
 		statsLabel.Parent = rowFrame
 
 		local reqLabel = Instance.new("TextLabel")
-		reqLabel.Name = "Requirement"
+		reqLabel.Name = "Suggested"
 		reqLabel.BackgroundTransparency = 1
 		reqLabel.Position = UDim2.fromOffset(12, 48)
 		reqLabel.Size = UDim2.new(1, -164, 0, 18)
-		reqLabel.Font = Enum.Font.GothamSemibold
+		reqLabel.Font = Enum.Font.GothamMedium
 		reqLabel.TextSize = 11
 		reqLabel.TextColor3 = Color3.fromRGB(190, 200, 218)
 		reqLabel.TextXAlignment = Enum.TextXAlignment.Left
-		reqLabel.Text = string.format("Zone %d | %d Coins", reqZone, costCoins)
+		reqLabel.Text = string.format("Suggested Zone %d | %d Coins", data.SuggestedZone, data.CostCoins)
 		reqLabel.Parent = rowFrame
 
 		local actionButton = Instance.new("TextButton")
@@ -363,17 +327,13 @@ local function buildRows()
 			if not actionButton.Active then
 				return
 			end
-			local buyOrEquipRemote = Remotes.BuyOrEquipGun
-			if buyOrEquipRemote then
-				buyOrEquipRemote:FireServer(id)
-			end
+			Remotes.BuyOrEquipGun:FireServer(id)
 		end)
 
 		table.insert(rowWidgets, {
 			id = id,
-			data = data,
+			costCoins = data.CostCoins,
 			button = actionButton,
-			reqLabel = reqLabel,
 		})
 	end
 end
@@ -410,37 +370,33 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: 
 	end
 end)
 
-if Remotes.OpenGunShop then
-	Remotes.OpenGunShop.OnClientEvent:Connect(function(forceOpen: unknown)
-		if typeof(forceOpen) == "boolean" then
-			setShopVisible(forceOpen)
-		else
-			setShopVisible(true)
-		end
-	end)
-end
+Remotes.OpenGunShop.OnClientEvent:Connect(function(forceOpen: unknown)
+	if typeof(forceOpen) == "boolean" then
+		setShopVisible(forceOpen)
+	else
+		setShopVisible(true)
+	end
+end)
 
-if Remotes.GunInventorySync then
-	Remotes.GunInventorySync.OnClientEvent:Connect(function(ownedArg: unknown, equippedArg: unknown)
-		if typeof(ownedArg) == "table" then
-			local nextOwned: { [string]: boolean } = {}
-			for key, value in ownedArg :: { [any]: any } do
-				if typeof(key) == "number" and typeof(value) == "string" then
-					nextOwned[value] = true
-				elseif typeof(key) == "string" and value == true then
-					nextOwned[key] = true
-				end
+Remotes.GunInventorySync.OnClientEvent:Connect(function(ownedArg: unknown, equippedArg: unknown)
+	if typeof(ownedArg) == "table" then
+		local nextOwned: { [string]: boolean } = {}
+		for key, value in ownedArg :: { [any]: any } do
+			if typeof(key) == "number" and typeof(value) == "string" then
+				nextOwned[value] = true
+			elseif typeof(key) == "string" and value == true then
+				nextOwned[key] = true
 			end
-			ownedGuns = nextOwned
-		elseif typeof(ownedArg) == "string" then
-			ownedGuns = parseCsvIntoSet(ownedArg)
 		end
-		if typeof(equippedArg) == "string" then
-			equippedGunId = equippedArg
-		end
-		refreshRows()
-	end)
-end
+		ownedGuns = nextOwned
+	elseif typeof(ownedArg) == "string" then
+		ownedGuns = parseCsvIntoSet(ownedArg)
+	end
+	if typeof(equippedArg) == "string" then
+		equippedGunId = equippedArg
+	end
+	refreshRows()
+end)
 
 localPlayer:GetAttributeChangedSignal("EquippedGun"):Connect(function()
 	syncFromAttributes()
@@ -459,10 +415,15 @@ local function bindLeaderstats(ls: Instance)
 	table.clear(leaderstatsConnections)
 
 	local function hookStat(child: Instance)
-		if (child.Name == "Coins" or child.Name == "UnlockedZone") and (child:IsA("IntValue") or child:IsA("NumberValue")) then
-			table.insert(leaderstatsConnections, child.Changed:Connect(function()
-				refreshRows()
-			end))
+		if
+			(child.Name == "Coins" or child.Name == "BestZone") and (child:IsA("IntValue") or child:IsA("NumberValue"))
+		then
+			table.insert(
+				leaderstatsConnections,
+				(child :: IntValue).Changed:Connect(function()
+					refreshRows()
+				end)
+			)
 		end
 	end
 

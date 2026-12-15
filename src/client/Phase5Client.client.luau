@@ -65,11 +65,11 @@ screenGui.ResetOnSpawn = false
 screenGui.IgnoreGuiInset = true
 screenGui.Parent = playerGui
 
--- Top-left ProgressionCard below Roblox CoreGui topbar & chat toast (0, 16, 0, 110)
+-- Top-left ProgressionCard
 local progressionCard = Instance.new("Frame")
 progressionCard.Name = "ProgressionCard"
-progressionCard.Position = UDim2.new(0, 16, 0, 110)
-progressionCard.Size = UDim2.fromOffset(260, 96)
+progressionCard.Position = UDim2.fromOffset(16, 110)
+progressionCard.Size = UDim2.fromOffset(268, 100)
 progressionCard.BackgroundColor3 = COLOR_BG
 progressionCard.BackgroundTransparency = 0.2
 progressionCard.BorderSizePixel = 0
@@ -95,7 +95,7 @@ baseLabel.TextSize = 13
 baseLabel.TextColor3 = COLOR_ACCENT
 baseLabel.TextXAlignment = Enum.TextXAlignment.Left
 baseLabel.TextTruncate = Enum.TextTruncate.AtEnd
-baseLabel.Text = "Base Lv. 1"
+baseLabel.Text = "Base Lv.1 — Wooden Starter Base"
 baseLabel.Parent = progressionCard
 
 local multLabel = Instance.new("TextLabel")
@@ -103,38 +103,38 @@ multLabel.Name = "MultipliersLabel"
 multLabel.BackgroundTransparency = 1
 multLabel.Position = UDim2.fromOffset(10, 25)
 multLabel.Size = UDim2.new(1, -20, 0, 16)
-multLabel.Font = Enum.Font.GothamSemibold
+multLabel.Font = Enum.Font.GothamMedium
 multLabel.TextSize = 11
 multLabel.TextColor3 = COLOR_TEXT
 multLabel.TextXAlignment = Enum.TextXAlignment.Left
 multLabel.TextTruncate = Enum.TextTruncate.AtEnd
-multLabel.Text = "Power 1.00x | Coins 1.00x"
+multLabel.Text = "Vault: 0/5 | +$0/s"
 multLabel.Parent = progressionCard
 
-local petLabel = Instance.new("TextLabel")
-petLabel.Name = "PetLabel"
-petLabel.BackgroundTransparency = 1
-petLabel.Position = UDim2.fromOffset(10, 43)
-petLabel.Size = UDim2.new(1, -20, 0, 16)
-petLabel.Font = Enum.Font.GothamSemibold
-petLabel.TextSize = 11
-petLabel.TextColor3 = COLOR_MUTED
-petLabel.TextXAlignment = Enum.TextXAlignment.Left
-petLabel.TextTruncate = Enum.TextTruncate.AtEnd
-petLabel.Text = "Pet: None | 1.00x DMG"
-petLabel.Parent = progressionCard
+local combatStatsLabel = Instance.new("TextLabel")
+combatStatsLabel.Name = "CombatStatsLabel"
+combatStatsLabel.BackgroundTransparency = 1
+combatStatsLabel.Position = UDim2.fromOffset(10, 43)
+combatStatsLabel.Size = UDim2.new(1, -20, 0, 16)
+combatStatsLabel.Font = Enum.Font.GothamMedium
+combatStatsLabel.TextSize = 11
+combatStatsLabel.TextColor3 = COLOR_GOLD
+combatStatsLabel.TextXAlignment = Enum.TextXAlignment.Left
+combatStatsLabel.TextTruncate = Enum.TextTruncate.AtEnd
+combatStatsLabel.Text = "Best Pet: 1.00x DMG | Coins 1.00x"
+combatStatsLabel.Parent = progressionCard
 
 local upgradeCostLabel = Instance.new("TextLabel")
 upgradeCostLabel.Name = "UpgradeCostLabel"
 upgradeCostLabel.BackgroundTransparency = 1
-upgradeCostLabel.Position = UDim2.fromOffset(10, 64)
-upgradeCostLabel.Size = UDim2.fromOffset(118, 24)
-upgradeCostLabel.Font = Enum.Font.GothamSemibold
+upgradeCostLabel.Position = UDim2.fromOffset(10, 66)
+upgradeCostLabel.Size = UDim2.fromOffset(124, 24)
+upgradeCostLabel.Font = Enum.Font.GothamMedium
 upgradeCostLabel.TextSize = 11
 upgradeCostLabel.TextColor3 = COLOR_GOLD
 upgradeCostLabel.TextXAlignment = Enum.TextXAlignment.Left
 upgradeCostLabel.TextTruncate = Enum.TextTruncate.AtEnd
-upgradeCostLabel.Text = "Next: 250 Coins"
+upgradeCostLabel.Text = "Next: 2500 Coins"
 upgradeCostLabel.Parent = progressionCard
 
 local upgradeButton = Instance.new("TextButton")
@@ -147,7 +147,7 @@ upgradeButton.BorderSizePixel = 0
 upgradeButton.Font = Enum.Font.GothamBold
 upgradeButton.TextSize = 12
 upgradeButton.TextColor3 = COLOR_TEXT
-upgradeButton.Text = "Upgrade Base"
+upgradeButton.Text = "UPGRADE BASE"
 upgradeButton.Parent = progressionCard
 
 local upgradeBtnCorner = Instance.new("UICorner")
@@ -158,25 +158,22 @@ upgradeButton.MouseButton1Click:Connect(function()
 	if not upgradeButton.Active then
 		return
 	end
-	local remote = Remotes.RequestBaseUpgrade
-	if remote then
-		remote:FireServer()
-	end
+	Remotes.RequestBaseUpgrade:FireServer()
 end)
 
--- Bottom-left ZONES [T] button beside GUN SHOP [G] (which is at 0, 24, 1, -96, width 130)
+-- Bottom-left ZONES touch button beside GUN SHOP
 local zonesToggleButton = Instance.new("TextButton")
 zonesToggleButton.Name = "ZonesToggle"
 zonesToggleButton.AnchorPoint = Vector2.new(0, 1)
 zonesToggleButton.Position = UDim2.new(0, 164, 1, -96)
-zonesToggleButton.Size = UDim2.fromOffset(120, 32)
+zonesToggleButton.Size = UDim2.fromOffset(120, 34)
 zonesToggleButton.BackgroundColor3 = COLOR_PANEL
 zonesToggleButton.BackgroundTransparency = 0.1
 zonesToggleButton.BorderSizePixel = 0
 zonesToggleButton.Font = Enum.Font.GothamBold
 zonesToggleButton.TextSize = 13
 zonesToggleButton.TextColor3 = COLOR_TEXT
-zonesToggleButton.Text = "ZONES [T]"
+zonesToggleButton.Text = "ZONES"
 zonesToggleButton.Parent = screenGui
 
 local zonesToggleCorner = Instance.new("UICorner")
@@ -244,15 +241,15 @@ panelTitle.Text = "ZONE FAST TRAVEL"
 panelTitle.Parent = panelHeader
 
 local panelSubtitle = Instance.new("TextLabel")
-panelSubtitle.Name = "UnlockedInfo"
+panelSubtitle.Name = "BestZoneInfo"
 panelSubtitle.BackgroundTransparency = 1
 panelSubtitle.Position = UDim2.fromOffset(16, 28)
 panelSubtitle.Size = UDim2.fromOffset(300, 18)
-panelSubtitle.Font = Enum.Font.GothamSemibold
+panelSubtitle.Font = Enum.Font.GothamMedium
 panelSubtitle.TextSize = 12
 panelSubtitle.TextColor3 = COLOR_MUTED
 panelSubtitle.TextXAlignment = Enum.TextXAlignment.Left
-panelSubtitle.Text = "Unlocked Zone 1 / 21"
+panelSubtitle.Text = "Best Zone 1 / 21"
 panelSubtitle.Parent = panelHeader
 
 local closeButton = Instance.new("TextButton")
@@ -295,11 +292,11 @@ listPadding.PaddingBottom = UDim.new(0, 4)
 listPadding.Parent = zoneListFrame
 
 local function refreshZoneRows()
-	local unlockedZone = getLeaderstatNumber("UnlockedZone", 1)
-	panelSubtitle.Text = string.format("Unlocked Zone %d / %d", math.clamp(unlockedZone, 1, MAX_ZONE), MAX_ZONE)
+	local bestZone = getLeaderstatNumber("BestZone", 1)
+	panelSubtitle.Text = string.format("Best Zone %d / %d", math.clamp(bestZone, 1, MAX_ZONE), MAX_ZONE)
 
 	for _, row in zoneRows do
-		local isUnlocked = row.zoneNumber == 0 or unlockedZone >= row.zoneNumber
+		local isUnlocked = row.zoneNumber == 0 or bestZone >= row.zoneNumber
 		local btn = row.button
 		if isUnlocked then
 			btn.Text = "TELEPORT"
@@ -355,17 +352,18 @@ local function buildZoneRows()
 		rowStroke.Transparency = 0.45
 		rowStroke.Parent = rowFrame
 
-		local titleText = "Zone 0 — Starter Base"
-		local subText = "Training, Armory, Eggs & Base Upgrades"
+		local titleText = "Zone 0 — Your Base"
+		local subText = "Treadmill, Armory, Incubator & Vault"
 		if zoneNumber > 0 then
 			local zoneData = ZoneConfig[zoneNumber]
 			if zoneData then
 				titleText = string.format("Zone %d — %s", zoneNumber, zoneData.Name)
 				subText = string.format(
-					"Boss: %s (%d HP | %d Coins)",
+					"Boss: %s (%d HP | %d Coins | Rec. %d Spd)",
 					zoneData.BossName,
 					zoneData.BossHP,
-					zoneData.RewardCoins
+					zoneData.RewardCoins,
+					zoneData.RecommendedSpeed
 				)
 			else
 				titleText = string.format("Zone %d", zoneNumber)
@@ -420,10 +418,7 @@ local function buildZoneRows()
 			if not tpButton.Active then
 				return
 			end
-			local remote = Remotes.TeleportToZone
-			if remote then
-				remote:FireServer(zoneNumber)
-			end
+			Remotes.TeleportToZone:FireServer(zoneNumber)
 			setZonePanelVisible(false)
 		end)
 
@@ -450,35 +445,21 @@ UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: 
 end)
 
 local function refreshProgressionCard()
-	local baseLevel = math.max(1, math.floor(getAttrNumber("BaseLevel", 1)))
-	local currentTier = BaseUpgradeConfig[baseLevel]
-	local nextTier = BaseUpgradeConfig[baseLevel + 1]
+	local baseLevel = math.clamp(math.floor(getAttrNumber("BaseLevel", 1)), 1, BaseUpgradeConfig.MaxLevel)
+	local currentTier = BaseUpgradeConfig.GetLevel(baseLevel)
+	local nextTier = if baseLevel < BaseUpgradeConfig.MaxLevel then BaseUpgradeConfig.GetLevel(baseLevel + 1) else nil
 
-	local title = if currentTier and typeof(currentTier.Title) == "string"
-		then currentTier.Title
-		else "Starter Base"
-	local defaultPower = if currentTier and typeof(currentTier.PowerMultiplier) == "number"
-		then currentTier.PowerMultiplier
-		else 1.0
-	local defaultCoin = if currentTier and typeof(currentTier.CoinMultiplier) == "number"
-		then currentTier.CoinMultiplier
-		else 1.0
-	local defaultMaxHp = if currentTier and typeof(currentTier.MaxHealthBonus) == "number"
-		then currentTier.MaxHealthBonus
-		else 0
+	local totalAnimals = math.floor(getAttrNumber("TotalAnimals", 0))
+	local incomePerSec = math.floor(getAttrNumber("TotalIncomePerSec", 0))
+	local maxCapStr = if currentTier.MaxAnimals == math.huge then "∞" else tostring(currentTier.MaxAnimals)
 
-	local powerMult = getAttrNumber("BasePowerMultiplier", defaultPower)
-	local coinMult = getAttrNumber("BaseCoinMultiplier", defaultCoin)
-	local maxHpBonus = math.floor(getAttrNumber("BaseMaxHealthBonus", defaultMaxHp))
+	baseLabel.Text = string.format("Base Lv.%d — %s", baseLevel, currentTier.Name)
+	multLabel.Text = string.format("Vault: %d/%s | +$%d/s", totalAnimals, maxCapStr, incomePerSec)
 
-	baseLabel.Text = string.format("Base Lv.%d — %s", baseLevel, title)
-	multLabel.Text = string.format("Power %.2fx | Coins %.2fx | +%d HP", powerMult, coinMult, maxHpBonus)
-
-	local petAttr = localPlayer:GetAttribute("EquippedPetName")
-	local petName = if typeof(petAttr) == "string" and petAttr ~= "" then petAttr else "None"
-	local petDmg = getAttrNumber("PetDamageMultiplier", 1.0)
-	petLabel.Text = string.format("Pet: %s  |  %.2fx DMG", petName, petDmg)
-	petLabel.TextColor3 = if petName == "None" then COLOR_MUTED else COLOR_GOLD
+	local bestDmg = getAttrNumber("BestAnimalDamageMult", 1.0)
+	local coinMult = getAttrNumber("BaseCoinMultiplier", currentTier.CoinMultiplier)
+	local maxHpBonus = math.floor(getAttrNumber("BaseMaxHealthBonus", currentTier.MaxHealthBonus))
+	combatStatsLabel.Text = string.format("Best Pet %.2fx DMG | Coins %.2fx | +%d HP", bestDmg, coinMult, maxHpBonus)
 
 	local coins = getLeaderstatNumber("Coins", 0)
 	if nextTier then
@@ -488,18 +469,18 @@ local function refreshProgressionCard()
 			upgradeCostLabel.Text = string.format("Next: %d Coins", cost)
 			upgradeCostLabel.TextColor3 = COLOR_GOLD
 		else
-			upgradeCostLabel.Text = "Need +" .. (cost - coins) .. " Coins"
+			upgradeCostLabel.Text = "Need +" .. tostring(cost - coins) .. " Coins"
 			upgradeCostLabel.TextColor3 = COLOR_MUTED
 		end
-		upgradeButton.Text = "Upgrade Base"
+		upgradeButton.Text = "UPGRADE BASE"
 		upgradeButton.Active = canAfford
 		upgradeButton.AutoButtonColor = canAfford
 		upgradeButton.BackgroundColor3 = if canAfford then COLOR_AFFORD else COLOR_NO_COINS
 		upgradeButton.TextColor3 = if canAfford then COLOR_TEXT else COLOR_MUTED
 	else
-		upgradeCostLabel.Text = "MAX LEVEL"
+		upgradeCostLabel.Text = "MAX SANCTUARY"
 		upgradeCostLabel.TextColor3 = COLOR_ACCENT
-		upgradeButton.Text = "Max Base"
+		upgradeButton.Text = "MAX BASE"
 		upgradeButton.Active = false
 		upgradeButton.AutoButtonColor = false
 		upgradeButton.BackgroundColor3 = COLOR_LOCKED
@@ -517,11 +498,11 @@ local function bindLeaderstats(ls: Instance)
 		if not (child:IsA("IntValue") or child:IsA("NumberValue")) then
 			return
 		end
-		if child.Name == "UnlockedZone" then
-			table.insert(leaderstatsConns, child.Changed:Connect(refreshZoneRows))
+		if child.Name == "BestZone" then
+			table.insert(leaderstatsConns, (child :: IntValue).Changed:Connect(refreshZoneRows))
 			refreshZoneRows()
 		elseif child.Name == "Coins" then
-			table.insert(leaderstatsConns, child.Changed:Connect(refreshProgressionCard))
+			table.insert(leaderstatsConns, (child :: IntValue).Changed:Connect(refreshProgressionCard))
 			refreshProgressionCard()
 		end
 	end
@@ -547,11 +528,11 @@ end)
 
 local attributeSignals = {
 	"BaseLevel",
-	"BasePowerMultiplier",
 	"BaseCoinMultiplier",
 	"BaseMaxHealthBonus",
-	"EquippedPetName",
-	"PetDamageMultiplier",
+	"BestAnimalDamageMult",
+	"TotalAnimals",
+	"TotalIncomePerSec",
 }
 
 for _, attrName in attributeSignals do
