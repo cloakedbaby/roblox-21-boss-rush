@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Retro 70s–90s Super Robot</title>
+<style>
+  :root {
+    --canvas: #141414;
+    --canvas-ink: #8a8a8a;
+    --canvas-ink-strong: #ededed;
+    --canvas-panel: rgba(28, 28, 28, 0.92);
+    --canvas-line: rgba(255, 255, 255, 0.1);
+  }
+  :root {
+    --taste-ground: #1c1b1a;
+    --taste-surface: #2f303c;
+    --taste-ink: #efebe6;
+    --taste-ink-soft: #d5d8d3;
+    --taste-line: rgba(231, 218, 173, 0.22);
+    --taste-vermilion: #f55339;
+    --taste-crimson: #b0271f;
+    --taste-crimson-deep: #852b4a;
+    --taste-cobalt: #1d234d;
+    --taste-cobalt-mid: #224362;
+    --taste-ivory: #e7daad;
+    --taste-titanium: #d5d8d3;
+    --taste-gold: #886636;
+    --taste-gold-glow: #f0e094;
+    --taste-cyan: #64afcf;
+    --taste-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --taste-radius: 6px;
+    --taste-ease: cubic-bezier(.2, .8, .2, 1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · RETRO 70s-90s SUPER ROBOT
+Source:   9 user-uploaded 70s-90s Super Robot & faceted golden seraph references · captured 2026-12-15
+          source.jpg is the reference: not committed, remove it before sharing
+Feels:    heroic Chogokin painted-metal alloy; bold vermilion, cobalt & vintage ivory blocks crowned in solar gold
+Rules:    - Shoulder-to-waist ratio 2.2x with outward-flared bell-bottom gauntlets and boots
+          - Heroic head-to-body ratio 1:6.5 with slotted grille faceplate and angular glowing visor eyes
+          - Each unit combines >= 2 signature motifs: V-chest heat-sink, V-fin crown, shoulder spikes, or wing-cape
+          - Color block <= 2 painted alloy tones per limb (#F55339/#B0271F/#1D234D/#E7DAAD) plus #886636 gold trim
+          - Clean faceted 3D Chogokin painted-metal finish in slight 3/4 A-pose on solid #E5E5E5 light-grey studio ground
+Swaps:    2D cel ink lines -> faceted Roblox 3D Chogokin metal bevels (for clean Image-to-3D mesh generation)
+Avoid:    copyrighted anime logos or verbatim names (<=85% facial/silhouette homage allowed), Lego studs, 2D ink hatching, cyberpunk neon strips, grass/shadows
+-->
+
+<template id="source" data-name="Source · Reference (source.jpg)" data-w="280">
+  <style>
+    :host { display: block; background: #141414; color: var(--taste-ivory); font: 12px/16px var(--taste-sans); }
+    .box { padding: 14px; }
+    img { display: block; width: 100%; height: auto; border-radius: 6px; }
+    .cap { margin-top: 8px; color: var(--taste-titanium); }
+  </style>
+  <div class="box">
+    <img src="source.jpg" alt="70s-90s Super Robot color & silhouette reference">
+    <div class="cap">260×400 · Combiner Mecha Reference (ignored in Git)</div>
+  </div>
+</template>
+
+<template id="palette" data-name="Palette · Measured Super Robot Hex" data-w="680">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 13px/18px var(--taste-sans); }
+    .wrap { padding: 24px; }
+    .strip { display: flex; height: 112px; border-radius: 8px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 14px 16px; margin-top: 18px; }
+    .keys i { display: block; width: 16px; height: 16px; border-radius: 4px; margin-bottom: 6px; outline: 1px solid var(--taste-line); }
+    .role { color: var(--taste-ink-soft); font-size: 12px; }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:22;background:#1C1B1A"></div>
+      <div style="flex:16;background:#1D234D"></div>
+      <div style="flex:15;background:#F55339"></div>
+      <div style="flex:12;background:#B0271F"></div>
+      <div style="flex:14;background:#E7DAAD"></div>
+      <div style="flex:9;background:#886636"></div>
+      <div style="flex:6;background:#F0E094"></div>
+      <div style="flex:6;background:#64AFCF"></div>
+    </div>
+    <div class="keys">
+      <div><i style="background:#1C1B1A"></i>#1C1B1A<div class="role">ink steel · chassis 22%</div></div>
+      <div><i style="background:#1D234D"></i>#1D234D<div class="role">cobalt · boots/arms 16%</div></div>
+      <div><i style="background:#F55339"></i>#F55339<div class="role">vermilion · V-chest 15%</div></div>
+      <div><i style="background:#B0271F"></i>#B0271F<div class="role">crimson · gauntlets 12%</div></div>
+      <div><i style="background:#E7DAAD"></i>#E7DAAD<div class="role">vintage ivory · limbs 14%</div></div>
+      <div><i style="background:#886636"></i>#886636<div class="role">antique gold · trims 9%</div></div>
+      <div><i style="background:#F0E094"></i>#F0E094<div class="role">solar glow · crest/eyes 6%</div></div>
+      <div><i style="background:#64AFCF"></i>#64AFCF<div class="role">steel cyan · frost/sea 6%</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Proportions · Heroic Ratios & 3D Surface Rules" data-w="580">
+  <style>
+    :host { display: block; background: var(--taste-surface); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { padding: 24px; }
+    .title { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; color: var(--taste-gold-glow); margin-bottom: 14px; }
+    .rows { border-top: 1px solid var(--taste-line); }
+    .rows div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--taste-line); font-size: 14px; }
+    .rows span { color: var(--taste-ivory); font-weight: 600; white-space: nowrap; }
+  </style>
+  <div class="card">
+    <div class="title">Chogokin Super Robot Spec</div>
+    <div class="rows">
+      <div>Heroic Head : Body Scale <span>1 : 6.5</span></div>
+      <div>Shoulder : Waist Width <span>2.2 : 1.0</span></div>
+      <div>Lower Limb Silhouette <span>Flared Bell-Bottom</span></div>
+      <div>Surface Finish (3D-Ready) <span>Faceted Painted Alloy</span></div>
+      <div>Anime Facial/Silhouette Homage <span>Up to 85% (No Logos)</span></div>
+    </div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Materials · Faceted Painted Chogokin Swatches" data-w="620">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 24px; }
+    .mat { border: 1px solid var(--taste-line); border-radius: 8px; padding: 16px; background: #24242b; }
+    .orb { width: 64px; height: 64px; margin: 0 auto 12px; clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
+    .m-red { background: linear-gradient(135deg, #ff7a61 0%, #f55339 45%, #852b4a 100%); }
+    .m-blue { background: linear-gradient(135deg, #64afcf 0%, #224362 45%, #1d234d 100%); }
+    .m-gold { background: linear-gradient(135deg, #faf6ac 0%, #f0e094 45%, #886636 100%); }
+    .name { text-align: center; font-weight: 600; font-size: 13px; }
+    .sub { text-align: center; font-size: 11px; color: var(--taste-titanium); margin-top: 4px; }
+  </style>
+  <div class="grid">
+    <div class="mat"><div class="orb m-red"></div><div class="name">Lacquer Vermilion</div><div class="sub">Smooth beveled alloy</div></div>
+    <div class="mat"><div class="orb m-blue"></div><div class="name">Midnight Cobalt</div><div class="sub">Flared boot/arm plates</div></div>
+    <div class="mat"><div class="orb m-gold"></div><div class="name">Solar Gold Core</div><div class="sub">V-crest &amp; seraph glow</div></div>
+  </div>
+</template>
+
+<template id="signature" data-name="Signature · V-Chest, Crown & Wing Motifs" data-w="720">
+  <style>
+    :host { display: block; background: linear-gradient(180deg, #1d234d 0%, #1c1b1a 100%); color: var(--taste-ink); font-family: var(--taste-sans); padding: 28px; }
+    .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; align-items: center; }
+    .box { background: rgba(0, 0, 0, 0.25); border: 1px solid var(--taste-line); border-radius: 8px; padding: 16px; text-align: center; }
+    svg { width: 140px; height: 110px; display: block; margin: 0 auto 10px; }
+    .lbl { font-size: 12px; color: var(--taste-gold-glow); font-weight: 600; }
+  </style>
+  <div class="row">
+    <div class="box">
+      <svg viewBox="0 0 140 110">
+        <polygon points="14,24 58,42 70,88 32,74" fill="#F55339" stroke="#F0E094" stroke-width="2"/>
+        <polygon points="126,24 82,42 70,88 108,74" fill="#F55339" stroke="#F0E094" stroke-width="2"/>
+        <polygon points="62,48 78,48 70,74" fill="#F0E094"/>
+      </svg>
+      <div class="lbl">V-Chest Heat-Sink</div>
+    </div>
+    <div class="box">
+      <svg viewBox="0 0 140 110">
+        <polygon points="44,82 32,26 58,52 70,12 82,52 108,26 96,82" fill="#F0E094" stroke="#886636" stroke-width="2"/>
+        <polygon points="52,78 88,78 84,96 56,96" fill="#D5D8D3"/>
+        <polygon points="54,72 66,76 54,80" fill="#F55339"/>
+        <polygon points="86,72 74,76 86,80" fill="#F55339"/>
+      </svg>
+      <div class="lbl">3-Prong V-Crown &amp; Visor</div>
+    </div>
+    <div class="box">
+      <svg viewBox="0 0 140 110">
+        <polygon points="68,66 12,18 26,64 14,90 66,82" fill="#B0271F" stroke="#F0E094" stroke-width="2"/>
+        <polygon points="72,66 128,18 114,64 126,90 74,82" fill="#B0271F" stroke="#F0E094" stroke-width="2"/>
+        <circle cx="70" cy="64" r="14" fill="#1C1B1A" stroke="#F0E094" stroke-width="2"/>
+      </svg>
+      <div class="lbl">Scrander / Seraph Wings</div>
+    </div>
+  </div>
+</template>
+
+<template id="application" data-name="Application · Original Zone Boss Roster (6 Units)" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 24px; }
+    .head { font-size: 16px; font-weight: 700; color: var(--taste-gold-glow); margin-bottom: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .unit { padding: 12px 14px; border-radius: 6px; border: 1px solid var(--taste-line); background: var(--taste-surface); }
+    .z { font-size: 11px; color: var(--taste-cyan); font-weight: 700; text-transform: uppercase; }
+    .n { font-size: 15px; font-weight: 700; margin: 2px 0 4px; }
+    .d { font-size: 12px; color: var(--taste-ivory); }
+  </style>
+  <div class="wrap">
+    <div class="head">Original 70s–90s Super Robot &amp; Mechanical-Beast Roster</div>
+    <div class="grid">
+      <div class="unit"><div class="z">Zone 1 · Mechanical Beast</div><div class="n">Iron Rooster-Z</div><div class="d">Vermilion V-chest, ivory limbs, cobalt bell-bottom boots</div></div>
+      <div class="unit"><div class="z">Zone 3 · Super Robot</div><div class="n">Crimson Oni-G</div><div class="d">Lacquer red chevrons, gold shoulder spikes, wing-cape</div></div>
+      <div class="unit"><div class="z">Zone 4 · Winged Seraph</div><div class="n">Solar Seraph-V</div><div class="d">Ivory-gold polygonal armor, radiant star reactor &amp; halo</div></div>
+      <div class="unit"><div class="z">Zone 5 · Combiner Beast</div><div class="n">Titan Mecha-Kong</div><div class="d">5-color combiner chest, 3-prong gold crown, steel fangs</div></div>
+      <div class="unit"><div class="z">Zone 6 · Sea Mecha</div><div class="n">Abyssal Leviathan-06</div><div class="d">Cobalt-cyan sub alloy, vermilion torpedoes, turbine claws</div></div>
+      <div class="unit"><div class="z">Zone 7 · Frost Wing</div><div class="n">Glacial V-Yeti</div><div class="d">White-black-gold hero armor, sweeping black wing binders</div></div>
+    </div>
+  </div>
+</template>
+</body>
+</html>
