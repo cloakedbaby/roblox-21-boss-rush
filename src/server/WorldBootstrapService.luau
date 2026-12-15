@@ -86,7 +86,9 @@ local function createSignBoard(
 end
 
 local function setupDaylightLighting()
-	Lighting.LightingStyle = Enum.LightingStyle.Soft
+	pcall(function()
+		Lighting.LightingStyle = Enum.LightingStyle.Soft
+	end)
 	Lighting.ClockTime = 13.5
 	Lighting.Brightness = 2.4
 	Lighting.Ambient = Color3.fromRGB(95, 105, 120)

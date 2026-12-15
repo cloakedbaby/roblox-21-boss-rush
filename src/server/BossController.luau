@@ -76,8 +76,11 @@ local function buildBossRig(
 		if assetHum and assetRoot and assetRoot:IsA("BasePart") then
 			for _, desc in ipairs(assetClone:GetDescendants()) do
 				if desc:IsA("BasePart") then
+					local isRoot = desc == assetRoot
 					desc.Anchored = false
-					desc.CanQuery = true
+					desc.Massless = not isRoot
+					desc.CanCollide = isRoot
+					desc.CanQuery = not isRoot
 				end
 			end
 			assetHum.MaxHealth = zoneData.BossHP
@@ -86,11 +89,13 @@ local function buildBossRig(
 			model = assetClone
 			humanoid = assetHum
 			hrp = assetRoot
-			local _, boxSize = assetClone:GetBoundingBox()
+			local boxCF, boxSize = assetClone:GetBoundingBox()
+			local boxBottomY = boxCF.Position.Y - boxSize.Y * 0.5
+			local boxTopY = boxCF.Position.Y + boxSize.Y * 0.5
 			metrics = {
 				hipHeight = assetHum.HipHeight,
-				rootToFeet = boxSize.Y * 0.5,
-				headTopOffset = boxSize.Y * 0.5 + 1.5,
+				rootToFeet = math.max(1, assetRoot.Position.Y - boxBottomY),
+				headTopOffset = math.max(2, boxTopY - assetRoot.Position.Y + 1.5),
 				bodyHalfExtent = math.max(boxSize.X, boxSize.Z) * 0.5,
 			}
 		else
