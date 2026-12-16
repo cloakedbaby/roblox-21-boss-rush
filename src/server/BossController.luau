@@ -22,6 +22,15 @@ local CREDIT_MIN_PCT = 0.15
 local PATROL_RADIUS = 12
 local PATROL_INTERVAL = 3.5
 
+local R15_IDLE_ANIM_ID = "rbxassetid://616088211"
+local R15_WALK_ANIM_ID = "rbxassetid://616095330"
+local R15_ATTACK_ANIM_ID = "rbxassetid://522635514"
+
+type BossAnimController = {
+	playAttack: () -> (),
+	cleanup: () -> (),
+}
+
 local BossController = {}
 
 local damageContributors: { [Model]: { [Player]: number } } = {}
@@ -147,6 +156,98 @@ local function buildBossRig(
 	return finalModel, finalHum, finalHrp, finalMetrics
 end
 
+local function attachR15BossAnimations(humanoid: Humanoid): BossAnimController
+	if humanoid.RigType ~= Enum.HumanoidRigType.R15 then
+		return {
+			playAttack = function() end,
+			cleanup = function() end,
+		}
+	end
+
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		local created = Instance.new("Animator")
+		created.Parent = humanoid
+		animator = created
+	end
+
+	local function loadTrack(animId: string, priority: Enum.AnimationPriority, looped: boolean): AnimationTrack?
+		local anim = Instance.new("Animation")
+		anim.AnimationId = animId
+		anim.Parent = animator
+		local ok, track = pcall(function()
+			return (animator :: Animator):LoadAnimation(anim)
+		end)
+		if not ok or not track then
+			warn("[BossController] Failed to load R15 animation:", animId)
+			return nil
+		end
+		track.Priority = priority
+		track.Looped = looped
+		return track
+	end
+
+	local idleTrack = loadTrack(R15_IDLE_ANIM_ID, Enum.AnimationPriority.Idle, true)
+	local walkTrack = loadTrack(R15_WALK_ANIM_ID, Enum.AnimationPriority.Movement, true)
+	local attackTrack = loadTrack(R15_ATTACK_ANIM_ID, Enum.AnimationPriority.Action, false)
+
+	if idleTrack then
+		idleTrack:Play(0.15)
+	end
+
+	local runningConn: RBXScriptConnection? = humanoid.Running:Connect(function(speed: number)
+		if speed > 0.75 then
+			if walkTrack then
+				if idleTrack and idleTrack.IsPlaying then
+					idleTrack:Stop(0.15)
+				end
+				if not walkTrack.IsPlaying then
+					walkTrack:Play(0.15)
+				end
+				walkTrack:AdjustSpeed(math.clamp(speed / 14, 0.55, 1.35))
+			end
+		else
+			if walkTrack and walkTrack.IsPlaying then
+				walkTrack:Stop(0.2)
+			end
+			if idleTrack and not idleTrack.IsPlaying then
+				idleTrack:Play(0.2)
+			end
+		end
+	end)
+
+	local function playAttack()
+		if attackTrack then
+			if attackTrack.IsPlaying then
+				attackTrack:Stop(0.05)
+			end
+			attackTrack:Play(0.08)
+			attackTrack:AdjustSpeed(0.85)
+		end
+	end
+
+	local function cleanup()
+		if runningConn then
+			runningConn:Disconnect()
+			runningConn = nil
+		end
+		if idleTrack and idleTrack.IsPlaying then
+			idleTrack:Stop(0)
+		end
+		if walkTrack and walkTrack.IsPlaying then
+			walkTrack:Stop(0)
+		end
+		if attackTrack and attackTrack.IsPlaying then
+			attackTrack:Stop(0)
+		end
+	end
+
+	return {
+		playAttack = playAttack,
+		cleanup = cleanup,
+	}
+end
+
 local function findNearestTarget(originPos: Vector3, aggroRange: number): (Player?, Humanoid?, BasePart?)
 	local nearestPlayer: Player? = nil
 	local nearestHum: Humanoid? = nil
@@ -257,6 +358,7 @@ local function spawnBossLoop(spawnPart: BasePart)
 		end
 
 		local model, humanoid, hrp, metrics = buildBossRig(spawnPart, zone, zoneData)
+		local animCtrl = attachR15BossAnimations(humanoid)
 		damageContributors[model] = {}
 
 		local aggroRange = if type(zoneData.AggroRange) == "number" then zoneData.AggroRange else 65
@@ -280,6 +382,7 @@ local function spawnBossLoop(spawnPart: BasePart)
 				return
 			end
 			isDead = true
+			animCtrl.cleanup()
 
 			local minDmgThreshold = humanoid.MaxHealth * CREDIT_MIN_PCT
 			local contributors = damageContributors[model]
@@ -331,6 +434,7 @@ local function spawnBossLoop(spawnPart: BasePart)
 
 				if dist <= slamRadius and (now - lastSlamTime) >= slamCooldown then
 					lastSlamTime = now
+					animCtrl.playAttack()
 					performTelegraphedSlam(
 						model,
 						humanoid,
@@ -343,6 +447,7 @@ local function spawnBossLoop(spawnPart: BasePart)
 					)
 				elseif dist <= attackRange and (now - lastAttackTime) >= attackCooldown then
 					lastAttackTime = now
+					animCtrl.playAttack()
 					BossController.ApplyPlayerDamage(targetPlayer, bossDamage)
 				end
 			else
@@ -358,6 +463,7 @@ local function spawnBossLoop(spawnPart: BasePart)
 		end
 
 		task.wait(2)
+		animCtrl.cleanup()
 		damageContributors[model] = nil
 		if model.Parent then
 			model:Destroy()
