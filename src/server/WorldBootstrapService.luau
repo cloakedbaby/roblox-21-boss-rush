@@ -466,6 +466,16 @@ local function buildZoneTrack(generatedWorld: Folder)
 	local trackColorA = Color3.fromRGB(215, 200, 165)
 	local trackColorB = Color3.fromRGB(200, 185, 150)
 
+	local existingBossSpawnZones: { [number]: boolean } = {}
+	for _, inst in ipairs(CollectionService:GetTagged("BossSpawn")) do
+		local zAttr = inst:GetAttribute("ZoneNumber")
+		if type(zAttr) ~= "number" then
+			zAttr = inst:GetAttribute("Zone")
+		end
+		local zNum = if type(zAttr) == "number" then zAttr else 1
+		existingBossSpawnZones[zNum] = true
+	end
+
 	for zone = 1, MAX_ZONES do
 		local zoneData = ZoneConfig[zone]
 		local zoneZStart = SAFE_LINE_Z - ((zone - 1) * ZONE_LENGTH)
@@ -503,20 +513,22 @@ local function buildZoneTrack(generatedWorld: Folder)
 		speedSign:SetAttribute("ZoneNumber", zone)
 		CollectionService:AddTag(speedSign, "SpeedSign")
 
-		-- BossSpawn at zone center
-		local bossSpawn = createPart(
-			string.format("BossSpawn_%d", zone),
-			Vector3.new(8, 0.4, 8),
-			CFrame.new(0, GROUND_TOP_Y + 0.2, zoneZCenter),
-			Color3.fromRGB(190, 65, 65),
-			Enum.Material.SmoothPlastic,
-			zoneFolder,
-			false,
-			true
-		)
-		bossSpawn.Transparency = 0.35
-		bossSpawn:SetAttribute("ZoneNumber", zone)
-		CollectionService:AddTag(bossSpawn, "BossSpawn")
+		-- BossSpawn at zone center (skip if Studio already placed one for this zone)
+		if not existingBossSpawnZones[zone] then
+			local bossSpawn = createPart(
+				string.format("BossSpawn_%d", zone),
+				Vector3.new(8, 0.4, 8),
+				CFrame.new(0, GROUND_TOP_Y + 0.2, zoneZCenter),
+				Color3.fromRGB(190, 65, 65),
+				Enum.Material.SmoothPlastic,
+				zoneFolder,
+				false,
+				true
+			)
+			bossSpawn.Transparency = 0.35
+			bossSpawn:SetAttribute("ZoneNumber", zone)
+			CollectionService:AddTag(bossSpawn, "BossSpawn")
+		end
 
 		if zone == 21 then
 			local revealCol = createPart(

@@ -35,6 +35,7 @@ local BossController = {}
 
 local damageContributors: { [Model]: { [Player]: number } } = {}
 local activeSpawns: { [BasePart]: boolean } = {}
+local activeZones: { [number]: boolean } = {}
 
 local isShieldActiveFn: ((Player) -> boolean)? = nil
 local triggerRouletteFn: ((Player, number) -> ())? = nil
@@ -480,7 +481,16 @@ local function registerSpawn(instance: Instance)
 	if not instance:IsA("BasePart") or activeSpawns[instance] then
 		return
 	end
+	local zoneAttr = instance:GetAttribute("ZoneNumber")
+	if type(zoneAttr) ~= "number" then
+		zoneAttr = instance:GetAttribute("Zone")
+	end
+	local zone = if type(zoneAttr) == "number" then zoneAttr else 1
+	if activeZones[zone] then
+		return
+	end
 	activeSpawns[instance] = true
+	activeZones[zone] = true
 	task.spawn(spawnBossLoop, instance)
 end
 
